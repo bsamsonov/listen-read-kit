@@ -18,10 +18,21 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
+git -C kit checkout v0.1.0
+git add .gitmodules kit
 ```
 
-The application stays on the commit it has recorded. To move it to a newer one, check that commit out in `kit/`
-and commit the change in the application. Clone the application with `git clone --recursive`.
+The application stays on the commit it has recorded, whatever happens in the kit later. To move it to another version:
+
+```sh
+git -C kit fetch --tags
+git -C kit checkout v0.1.0   # the version you need
+git add kit
+```
+
+Read the [changelog](CHANGELOG.md) of the versions in between, build and test the application, then commit.
+
+Clone the application with `git clone --recursive`.
 The dictionary and the build output inside `kit/` are ignored by the kit's own `.gitignore`.
 
 For an Android app with its build script in `app/`, include the modules you need in its source paths.
@@ -150,6 +161,10 @@ of compatibility:
   `WordActions`, `WordsTsv`.
 
 Before 1.0 a minor version may change the API, a patch version may not.
+
+Every version has a tag, `v0.1.0` and so on, and stays available: version tags are not moved or deleted, and the history of
+`main` is not rewritten. Between versions `main` may change in any way, so take a version. The `dicts` tag holds the
+dictionaries to download, it is not a version of the kit.
 
 ## Translation extension
 
