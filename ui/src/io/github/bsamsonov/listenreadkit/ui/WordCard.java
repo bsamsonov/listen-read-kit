@@ -1,0 +1,919 @@
+package io.github.bsamsonov.listenreadkit.ui;
+
+import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
+import io.github.bsamsonov.listenreadkit.core.Card;
+import io.github.bsamsonov.listenreadkit.core.EntryOrder;
+import io.github.bsamsonov.listenreadkit.core.SenseGroups;
+import io.github.bsamsonov.listenreadkit.core.SenseHint;
+import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.WordActions;
+import io.github.bsamsonov.listenreadkit.core.WordDict;
+import io.github.bsamsonov.listenreadkit.core.Words;
+import io.github.bsamsonov.listenreadkit.core.WordsTsv;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.graphics.Rect;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
+
+/**
+ * The lower half of the screen: senses of the tapped word, marked in the text above. The chosen senses (the first one unless
+ * the owner taps others) go to Anki and to words.tsv. Main thread only; the dictionary and saving work on their own threads.
+ */
+public final class WordCard extends LinearLayout {
+    public static final int REQ_ANKI = 3;
+    public static final String PREFS = "settings";
+    public static final String PREF_DECK = "deck";
+    /** The translation row (56 dp) and its gap above the save and close row. */
+    public static final int TRANSLATION_BAR_HEIGHT = 64;
+    private static final String TAG = "ListenReadKit";
+    private static final String TRANSLATOR = "com.google.android.apps.translate";
+    private static final String CHATGPT = "com.openai.chatgpt";
+
+    /** What one app differs in; {@link #builder()} requires every value. */
+    public static final class Config {
+        private final String defaultDeck, modelName, tags, exportName;
+        private final int closeLabel;
+
+        private Config(Builder b) {
+            defaultDeck = required(b.defaultDeck, "defaultDeck");
+            modelName = required(b.modelName, "modelName");
+            tags = required(b.tags, "tags");
+            exportName = required(b.exportName, "exportName");
+            if (b.closeLabel == 0) throw new IllegalStateException("WordCard.Config: closeLabel is not set");
+            closeLabel = b.closeLabel;
+        }
+
+        private static String required(String value, String name) {
+            if (value == null) throw new IllegalStateException("WordCard.Config: " + name + " is not set");
+            return value;
+        }
+
+        public static Builder builder() { return new Builder(); }
+
+        public String defaultDeck() { return defaultDeck; }
+        public String modelName() { return modelName; }
+        public String tags() { return tags; }
+        public String exportName() { return exportName; }
+        public int closeLabel() { return closeLabel; }
+
+        public static final class Builder {
+            private String defaultDeck, modelName, tags, exportName;
+            private int closeLabel;
+
+            private Builder() {}
+
+            /** The Anki deck until the user names another. */
+            public Builder defaultDeck(String value) { defaultDeck = value; return this; }
+            /** The Anki note type of Russian; other languages add their name to it. */
+            public Builder modelName(String value) { modelName = value; return this; }
+            /** Anki tags, separated by spaces. */
+            public Builder tags(String value) { tags = value; return this; }
+            /** The name of the copy of words.tsv in Downloads. */
+            public Builder exportName(String value) { exportName = value; return this; }
+            /** The string resource of the button that closes the card. */
+            public Builder closeLabel(int value) { closeLabel = value; return this; }
+
+            public Config build() { return new Config(this); }
+        }
+    }
+
+    /** The key in {@link #PREFS} of the deck for the translation language chosen now. */
+    public static String deckKey(Context c) { return TargetLang.deckKey(Dicts.current(c)); }
+
+    /** One for the process: the dictionary file must not be unpacked by two threads. */
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private static Dicts.Opened dict;   // worker only
+    /** Apart from the lookups: a slow AnkiDroid must not hold up the dictionary. One thread keeps the order of saves. */
+    private static final ExecutorService SAVER = Executors.newSingleThreadExecutor();
+
+    private final Activity activity;
+    private final Config config;
+    private final TranslationSource translationSource;
+    private final Runnable onClosed;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** For the bar at the bottom of the screen, shown together with the card; height is WRAP_CONTENT. */
+    public final LinearLayout buttons;
+    private final TextView title;
+    private final LinearLayout senses;
+    private final ScrollView scroll;
+    private final Button add;
+    private final Button translateWord;
+
+    private volatile Words words;
+    private TranslationSource.Lookup lookup;
+    private int lookupId, translationId;
+    private String sentence = "";
+    private String lang = TargetLang.BUILT_IN;
+    private int cardId;
+    private String source = "";
+    /** Chosen senses and the headword they belong to. */
+    private final List<WordDict.Sense> chosen = new ArrayList<>();
+    private WordDict.Entry entry;
+    /** The reader has tapped a sense of this card. */
+    private boolean manuallyChosen;
+    private boolean ankiAvailable, fileOnly;
+    /** The word has been saved; a late translation must not replace the card. */
+    private boolean saved;
+    /** A selected phrase without a translation cannot be saved. */
+    private boolean unknownPhrase;
+    private boolean dictionaryPending;
+    private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
+    private TranslationSource.Result pendingSupplement;
+    /** The supplementary entry shown above the dictionary entries, null if there is none. */
+    private WordDict.Entry supplementEntry;
+    private LinearLayout supplementSection;
+    private final Map<WordDict.Sense, View> rows = new LinkedHashMap<>();
+
+    public WordCard(Activity activity, Runnable onClosed, Config config) {
+        this(activity, onClosed, config, null);
+    }
+
+    /** The source is optional and belongs to this card for the lifetime of its activity. */
+    public WordCard(Activity activity, Runnable onClosed, Config config, TranslationSource translationSource) {
+        super(activity);
+        this.translationSource = translationSource;
+        this.activity = activity;
+        this.config = config;
+        this.onClosed = onClosed;
+        setOrientation(VERTICAL);
+        setPadding(dp(20), dp(4), dp(8), 0);
+        android.graphics.drawable.GradientDrawable back = Ui.rounded(activity, R.color.kit_surface, 0);
+        float r = dp(20);
+        back.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        setBackground(back);
+        setElevation(dp(12));
+        setClickable(true);   // taps between the rows must not reach the text below
+        setVisibility(GONE);
+
+        title = text(20);
+        addView(title);
+        senses = new LinearLayout(activity);
+        senses.setOrientation(VERTICAL);
+        scroll = new ScrollView(activity);
+        scroll.setScrollbarFadingEnabled(false);   // there is more below
+        Ui.scrollbar(scroll, activity.getColor(R.color.kit_text));
+        scroll.setPadding(0, 0, dp(12), 0);
+        scroll.addView(senses);
+        addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        buttons = new LinearLayout(activity);
+        buttons.setOrientation(VERTICAL);
+        buttons.setVisibility(GONE);
+        LinearLayout translation = new LinearLayout(activity);
+        translateWord = new FitButton(activity, 1);
+        translateWord.setOnClickListener(v -> {
+            if (words == null) return;
+            requestTranslation(words.word(), words.isPhrase() ? TranslationSource.Kind.PHRASE : TranslationSource.Kind.WORD);
+        });
+        LayoutParams first = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        first.setMarginEnd(dp(8));
+        translation.addView(translateWord, first);
+        Button translateSentence = new FitButton(activity, 1);
+        styleTranslate(translateSentence, Ui.OUTLINE);
+        translateSentence.setText(R.string.kit_translate_sentence);
+        translateSentence.setOnClickListener(v -> requestTranslation(sentence, TranslationSource.Kind.SENTENCE));
+        LayoutParams second = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f);   // the longest word is here
+        second.setMarginEnd(dp(8));
+        translation.addView(translateSentence, second);
+        Button chatGpt = new FitButton(activity, 1 / 3f);
+        Ui.style(chatGpt, Ui.OUTLINE);
+        chatGpt.setText(R.string.kit_ask_chatgpt);
+        chatGpt.setOnClickListener(v -> askChatGpt());
+        chatGpt.setPadding(dp(12), 0, dp(12), 0);
+        // As wide as its short label, up to a third of the row; the translate buttons share the rest.
+        translation.addView(chatGpt, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LayoutParams translationRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        translationRow.bottomMargin = dp(TRANSLATION_BAR_HEIGHT - 56);
+        buttons.addView(translation, translationRow);
+
+        LinearLayout actions = new LinearLayout(activity);
+        add = Ui.bigButton(activity, false);
+        fitOneLine(add);
+        add.setOnClickListener(v -> { Ui.buzz(v); add(); });
+        LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        third.setMarginEnd(dp(12));
+        actions.addView(add, third);
+        Button close = Ui.bigButton(activity, true);
+        close.setText(config.closeLabel());
+        fitOneLine(close);
+        close.setOnClickListener(v -> { Ui.buzz(v); close(); });
+        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        buttons.addView(actions, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+    }
+
+    /** With a large system font the label becomes smaller; it does not lose its second word. */
+    private static void fitOneLine(Button b) {
+        b.setAutoSizeTextTypeUniformWithConfiguration(8, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    /** Three buttons share the row: the words need the width more than the padding. */
+    private void styleTranslate(Button b, int style) {
+        Ui.style(b, style);
+        b.setPadding(dp(8), 0, dp(8), 0);
+    }
+
+    public boolean isOpen() { return getVisibility() == VISIBLE; }
+
+    /** AnkiDroid may be installed or removed while the app runs. */
+    private void checkAnki() {
+        ankiAvailable = AnkiDroid.isAvailable(activity);
+        add.setText(saveLabel());
+    }
+
+    private int saveLabel() {
+        return WordActions.toAnki(ankiAvailable, fileOnly) ? R.string.kit_to_anki : R.string.kit_to_file;
+    }
+
+    /** For the host's {@code onStart}: look for AnkiDroid again and resume the translation source. */
+    public void onStart() {
+        checkAnki();
+        if (translationSource != null) translationSource.onStart();
+    }
+
+    /** For the host's {@code onStop}: let the translation source release UI-related resources. */
+    public void onStop() {
+        if (translationSource != null) translationSource.onStop();
+    }
+
+    /** For the host's {@code onDestroy}: cancel translations and release the source. */
+    public void onDestroy() {
+        cancelLookup();
+        words = null;
+        closeTranslation();
+    }
+
+    public void close() {
+        if (!isOpen()) return;
+        cancelLookup();
+        closeTranslation();
+        words = null;
+        pendingSupplement = null;
+        setVisibility(GONE);
+        buttons.setVisibility(GONE);
+        onClosed.run();
+    }
+
+    public void open(Words w, String source) {
+        cancelLookup();
+        closeTranslation();
+        int mine = ++cardId;
+        words = w;
+        lang = Dicts.current(activity);
+        this.source = source;
+        chosen.clear();
+        rows.clear();
+        entry = null;
+        manuallyChosen = false;
+        dictionaryPending = true;
+        dictionaryEntries = Collections.emptyList();
+        pendingSupplement = null;
+        supplementEntry = null;
+        supplementSection = null;
+        unknownPhrase = w.isPhrase();
+        fileOnly = false;
+        saved = false;
+        senses.removeAllViews();
+        scroll.scrollTo(0, 0);
+        int[] s = w.sentence();
+        sentence = w.text.substring(s[0], s[1]);
+        translateWord.setText(w.isPhrase() ? R.string.kit_translate_phrase : R.string.kit_translate_word);
+        styleTranslate(translateWord, Ui.OUTLINE);
+        message(activity.getString(R.string.kit_dict_loading));
+        checkAnki();
+        add.setEnabled(false);
+        setVisibility(VISIBLE);
+        buttons.setVisibility(VISIBLE);
+        Context app = activity.getApplicationContext();
+        WORKER.execute(() -> {
+            List<WordDict.Entry> found = new ArrayList<>();
+            String error = null, foundLang = null;
+            long started = System.nanoTime();
+            try {
+                Dicts.Opened opened = dict(app);
+                foundLang = opened.lang();
+                WordDict d = opened.dict();
+                for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
+                for (WordDict.Entry x : d.lookup(w.word())) addNew(found, x);
+                EntryOrder.sort(w, found);
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "dictionary", e);
+                error = String.valueOf(e.getMessage());
+            }
+            Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
+            String failed = error, answered = foundLang;
+            main.post(() -> {
+                if (words != w || cardId != mine) return;
+                if (answered != null && !answered.equals(lang)) {
+                    closeTranslation();
+                    pendingSupplement = null;
+                    lang = answered;
+                }
+                show(found, failed);
+            });
+        });
+    }
+
+    /** The word and what has become of it, in one line while it fits. */
+    private void message(CharSequence message) {
+        String word = words.word();
+        // A long selection must not push the message and the senses off the card.
+        if (word.length() > 90) word = word.substring(0, 89) + "…";
+        SpannableStringBuilder t = new SpannableStringBuilder(word);
+        int end = t.length();
+        t.setSpan(new StyleSpan(Typeface.BOLD), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_accent)), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (message.length() != 0) {
+            t.append("   ").append(message);
+            t.setSpan(new RelativeSizeSpan(0.7f), end, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_muted)), end, t.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        title.setText(t);
+    }
+
+    private static void addNew(List<WordDict.Entry> list, WordDict.Entry e) {
+        for (WordDict.Entry x : list) if (x.headword.equals(e.headword)) return;
+        list.add(e);
+    }
+
+    private void show(List<WordDict.Entry> found, String error) {
+        dictionaryPending = false;
+        dictionaryEntries = found;
+        TranslationSource.Result supplement = pendingSupplement;
+        pendingSupplement = null;
+        if (!found.isEmpty()) {
+            showEntries(found);
+            message(error != null ? error : "");
+            unknownPhrase = false;
+            fileOnly = false;
+            add.setText(saveLabel());
+            add.setEnabled(!chosen.isEmpty());
+            if (supplement != null) addSupplement(supplement);
+            return;
+        }
+        if (supplement != null) showSupplement(supplement);
+        else if (error != null || translationSource == null) showNotFound(error);
+        else lookupMissing(words);
+    }
+
+    private void showEntries(List<WordDict.Entry> found) {
+        addEntries(senses, found);
+        if (!found.isEmpty() && !found.get(0).senses.isEmpty()) toggle(found.get(0), found.get(0).senses.get(0));
+    }
+
+    private void addEntries(LinearLayout list, List<WordDict.Entry> found) {
+        for (WordDict.Entry e : found) {
+            // The title says it already; further down a headword also ends the senses of the one above.
+            if (e != found.get(0) || !e.headword.equalsIgnoreCase(words.word())) {
+                TextView head = text(20);
+                head.setTypeface(Typeface.DEFAULT_BOLD);
+                head.setText(e.headword);
+                head.setTextColor(activity.getColor(R.color.kit_accent));
+                head.setPadding(0, dp(6), 0, dp(2));
+                list.addView(head);
+            }
+            List<List<WordDict.Sense>> groups = SenseGroups.byPos(e.senses);
+            for (List<WordDict.Sense> group : groups) {
+                String label = SenseGroups.posLabel(group.get(0).pos);
+                // Untagged senses after tagged ones must not read as part of the group above.
+                if (label.isEmpty() && group != groups.get(0)) label = "other";
+                if (!label.isEmpty()) {
+                    TextView header = text(13);
+                    header.setText(label);
+                    header.setTextColor(activity.getColor(R.color.kit_muted));
+                    header.setPaddingRelative(dp(12), dp(6), dp(12), dp(2));
+                    list.addView(header);
+                }
+                for (WordDict.Sense s : group) {
+                    TextView row = text(18);
+                    if (s.gloss.isEmpty()) {
+                        row.setText(s.translations);
+                    } else {
+                        SpannableStringBuilder t = new SpannableStringBuilder(s.translations);
+                        int from = t.length();
+                        t.append("\n").append(s.gloss);
+                        t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_muted)), from, t.length(),
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        row.setText(t);
+                    }
+                    row.setPadding(dp(12), dp(4), dp(12), dp(4));
+                    row.setMinHeight(dp(48));
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; toggle(e, s); });
+                    rows.put(s, row);
+                    list.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                }
+            }
+        }
+    }
+
+    private void showNotFound(String error) {
+        message(error != null ? error : activity.getString(R.string.kit_not_in_dict));
+        unknownPhrase = words.isPhrase();
+        if (error == null) {
+            styleTranslate(translateWord, Ui.MAIN);
+            if (!unknownPhrase) {
+                TextView hint = text(14);
+                hint.setText(R.string.kit_select_phrase_hint);
+                hint.setTextColor(activity.getColor(R.color.kit_muted));
+                hint.setPadding(0, dp(4), 0, 0);
+                senses.addView(hint);
+            }
+        }
+        fileOnly = !unknownPhrase;
+        add.setText(saveLabel());
+        add.setEnabled(!unknownPhrase);
+    }
+
+    private void lookupMissing(Words w) {
+        int mine = ++lookupId;
+        String target = lang;
+        TranslationSource.Request request = request(w.word(), w.isPhrase() ? TranslationSource.Kind.PHRASE : TranslationSource.Kind.WORD);
+        TranslationSource.Lookup started = translationSource.lookup(request, result -> {
+            if (mine != lookupId || words != w || !target.equals(lang) || saved) return;
+            lookupId++;
+            lookup = null;
+            if (hasEntry(result)) showTranslation(result.entry(), result.attribution());
+            else showNotFound(null);
+        });
+        if (mine != lookupId) return;   // a cached answer may already have arrived
+        if (started == null) {
+            lookupId++;
+            showNotFound(null);
+            return;
+        }
+        lookup = started;
+        if (started.loadingMessage() != null) message(started.loadingMessage());
+        // A single word can go to the file while the source is slow; a phrase needs its translation first.
+        fileOnly = !unknownPhrase;
+        add.setText(saveLabel());
+        add.setEnabled(fileOnly);
+    }
+
+    private void cancelLookup() {
+        lookupId++;
+        TranslationSource.Lookup previous = lookup;
+        lookup = null;
+        if (previous != null) previous.cancel().run();
+    }
+
+    private static boolean hasEntry(TranslationSource.Result result) {
+        return result != null && result.entry() != null && !result.entry().senses.isEmpty();
+    }
+
+    /** The reader explicitly requested this translation, so the word can be saved again with it. */
+    private void acceptSupplement(TranslationSource.Result result) {
+        if (!hasEntry(result)) return;
+        cancelLookup();
+        // The dictionary may still be loading when the source answers; its entries keep the first choice.
+        if (dictionaryPending) pendingSupplement = result;
+        else if (!dictionaryEntries.isEmpty()) addSupplement(result);
+        else showSupplement(result);
+    }
+
+    /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
+    private void acceptSentence(Words w, String translation) {
+        if (words != w || !TargetLang.isBuiltIn(lang) || w.isPhrase() || dictionaryPending || manuallyChosen || saved) return;
+        WordDict.Sense hint = SenseHint.find(dictionaryEntries, translation);
+        if (hint == null) return;
+        for (WordDict.Entry e : dictionaryEntries) {
+            if (!e.senses.contains(hint)) continue;
+            chosen.clear();
+            toggle(e, hint);
+            View row = rows.get(hint);
+            int mine = translationId;
+            String target = lang;
+            // The dictionary rows may have arrived just before the translation and still need layout.
+            scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                @Override public boolean onPreDraw() {
+                    scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                    if (currentTranslation(w, mine, target) && !manuallyChosen && !saved && chosen.contains(hint)) {
+                        Rect bounds = new Rect();
+                        row.getHitRect(bounds);
+                        scroll.requestChildRectangleOnScreen(senses, bounds, true);
+                    }
+                    return true;
+                }
+            });
+            return;
+        }
+    }
+
+    /** Above the senses of the dictionary, one of which stays chosen: the reader asked for this translation and looks for it. */
+    private void addSupplement(TranslationSource.Result supplement) {
+        WordDict.Entry result = supplement.entry();
+        boolean chosenBefore = false;
+        if (supplementEntry != null) {
+            senses.removeView(supplementSection);
+            for (WordDict.Sense s : supplementEntry.senses) {
+                rows.remove(s);
+                chosenBefore |= chosen.remove(s);
+            }
+        }
+        // Time at the start of a sentence is the "time" of the dictionary: their senses can be chosen together.
+        for (WordDict.Entry e : dictionaryEntries) {
+            if (!e.headword.equalsIgnoreCase(result.headword)) continue;
+            result = new WordDict.Entry(e.headword, result.senses);
+            break;
+        }
+        supplementEntry = result;
+        supplementSection = new LinearLayout(activity);
+        supplementSection.setOrientation(VERTICAL);
+        addEntries(supplementSection, List.of(result));
+        if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
+        senses.addView(supplementSection, 0);
+        if (chosenBefore) toggle(result, result.senses.get(0));
+        scroll.scrollTo(0, 0);
+    }
+
+    private void showSupplement(TranslationSource.Result result) {
+        senses.removeAllViews();
+        rows.clear();
+        chosen.clear();
+        entry = null;
+        scroll.scrollTo(0, 0);
+        saved = false;
+        styleTranslate(translateWord, Ui.OUTLINE);
+        showTranslation(result.entry(), result.attribution());
+    }
+
+    private void showTranslation(WordDict.Entry result, CharSequence translatorLabel) {
+        showEntries(List.of(result));
+        if (translatorLabel != null) senses.addView(attribution(translatorLabel));
+        message("");
+        unknownPhrase = false;
+        fileOnly = false;
+        add.setText(saveLabel());
+        add.setEnabled(!chosen.isEmpty());
+    }
+
+    private TextView attribution(CharSequence translatorLabel) {
+        TextView attribution = text(12);
+        attribution.setText(translatorLabel);
+        attribution.setTextColor(activity.getColor(R.color.kit_muted));
+        attribution.setPadding(dp(12), dp(4), 0, dp(4));
+        return attribution;
+    }
+
+    /** Senses of one headword can be combined; one of another headword starts over. */
+    private void toggle(WordDict.Entry e, WordDict.Sense s) {
+        if (entry == null || !entry.headword.equals(e.headword)) chosen.clear();
+        entry = e;
+        if (!chosen.remove(s)) chosen.add(s);
+        for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
+            r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.rounded(activity, R.color.kit_selected, 10) : null);
+        }
+        add.setEnabled(!chosen.isEmpty());
+    }
+
+    // ---------------------------------------------------------------- buttons
+
+    private void add() {
+        if (words == null) return;
+        if (entry != null && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
+            asked = true;
+            waiting = cardId;
+            activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
+            return;   // goes on in onRequestPermissionsResult()
+        }
+        save();
+    }
+
+    /** The system asks once per start of the app; after a refusal words still go to the file. */
+    private boolean asked;
+    /** The card whose word waits for the answer; 0 if none does. */
+    private int waiting;
+
+    /**
+     * For the host's {@code onRequestPermissionsResult}, with any request code: after the question about AnkiDroid
+     * the word is saved, after a refusal to the file only.
+     */
+    public void onRequestPermissionsResult(int requestCode) {
+        if (requestCode != REQ_ANKI || waiting == 0) return;   // the host may use the same code for its own request
+        boolean same = waiting == cardId;
+        waiting = 0;
+        if (same && isOpen()) save();
+    }
+
+    private void save() {
+        Words w = words;
+        if (w == null || dictionaryPending || unknownPhrase) return;
+        int mine = cardId;
+        List<String> translations = new ArrayList<>();
+        for (WordDict.Sense s : chosen) translations.add(s.translations);
+        Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
+                sentence, source, lang);
+        Context app = activity.getApplicationContext();
+        String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),
+                TargetLang.defaultDeck(config.defaultDeck(), card.lang));
+        boolean available = ankiAvailable;
+        cancelLookup();
+        saved = true;
+        add.setEnabled(false);
+        message(activity.getString(R.string.kit_adding));
+        SAVER.execute(() -> {
+            String result = save(app, card, deck, available);
+            main.post(() -> { if (words == w && cardId == mine) message(result); });
+        });
+    }
+
+    public static File wordsFile(Context c) { return new File(c.getExternalFilesDir(null), "words.tsv"); }
+
+    private String save(Context c, Card card, String deck, boolean ankiAvailable) {
+        File file = wordsFile(c);
+        WordsTsv.Saved saved;
+        try {
+            saved = new WordsTsv(file).add(card, LocalDate.now());
+        } catch (IOException e) {
+            Log.e(TAG, "words.tsv", e);
+            return c.getString(R.string.kit_not_saved, e.getMessage());
+        }
+        String copy = export(c, file);
+        if (card.translation.isEmpty()) return onlyFile(c, saved, copy, R.string.kit_no_translation);
+        if (!ankiAvailable) return onlyFile(c, saved, copy, R.string.kit_no_ankidroid);
+        switch (new AnkiDroid(c, deck, TargetLang.model(config.modelName(), card.lang), config.tags(), card.lang).add(card)) {
+            case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
+            case DUPLICATE: return withOther(c, saved, c.getString(R.string.kit_duplicate));
+            case NO_ANKIDROID: return onlyFile(c, saved, copy, R.string.kit_no_ankidroid);
+            case NO_PERMISSION: return onlyFile(c, saved, copy, R.string.kit_no_permission);
+            default: return onlyFile(c, saved, copy, R.string.kit_anki_failed);
+        }
+    }
+
+    /** The file keeps the first translation of a word: the owner must know that this one is not there. */
+    private static String withOther(Context c, WordsTsv.Saved saved, String result) {
+        return saved.outcome() == WordsTsv.Outcome.OTHER ? result + ". " + inFile(c, saved) : result;
+    }
+
+    private static String inFile(Context c, WordsTsv.Saved saved) {
+        if (saved.outcome() == WordsTsv.Outcome.SAME) return c.getString(R.string.kit_file_same);
+        String t = saved.translation();
+        return c.getString(R.string.kit_file_other, t.length() > 120 ? t.substring(0, 119) + "…" : t);
+    }
+
+    private static String onlyFile(Context c, WordsTsv.Saved saved, String copy, int why) {
+        if (saved.outcome() == WordsTsv.Outcome.SAME || saved.outcome() == WordsTsv.Outcome.OTHER) {
+            return c.getString(R.string.kit_not_in_anki, inFile(c, saved), c.getString(why));
+        }
+        return copy == null ? c.getString(R.string.kit_only_file_inside, c.getString(why))
+                : c.getString(R.string.kit_only_file, copy, c.getString(why));
+    }
+
+    /**
+     * A copy in Downloads, for the import of AnkiDroid: other apps can't open a file in Android/data.
+     * The old copy goes only when the new one can be seen.
+     * Returns the name of the copy, null if there is none.
+     */
+    private String export(Context c, File file) {
+        ContentResolver resolver = c.getContentResolver();
+        Uri copy = null;
+        try {
+            Map<Uri, String> old = exported(resolver);
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, config.exportName());
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/tab-separated-values");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            copy = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+            if (copy == null) throw new IOException("no entry in Downloads");
+            try (OutputStream out = resolver.openOutputStream(copy)) {
+                if (out == null) throw new IOException("no file in Downloads");
+                Files.copy(file.toPath(), out);
+            }
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            if (resolver.update(copy, values, null, null) != 1) throw new IOException("not published in Downloads");
+            return replaceOld(resolver, old, copy);
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "copy in Downloads", e);
+            try {
+                if (copy != null) resolver.delete(copy, null, null);
+            } catch (RuntimeException e2) {
+                Log.e(TAG, "unfinished copy in Downloads", e2);
+            }
+            return null;
+        }
+    }
+
+    /**
+     * The new copy is already there, with "(1)" or "(2)" in its name if the plain one was taken. Then it gets the name
+     * of our old copy, so the name stays the same from word to word; a file of an earlier install can't be touched
+     * and keeps the plain one. Returns the name in the end.
+     */
+    private String replaceOld(ContentResolver resolver, Map<Uri, String> old, Uri copy) {
+        try {
+            String free = null;
+            for (Map.Entry<Uri, String> e : old.entrySet()) {
+                if (resolver.delete(e.getKey(), null, null) != 1) continue;
+                if (free == null || e.getValue().equals(config.exportName())) free = e.getValue();
+            }
+            if (free != null && !config.exportName().equals(name(resolver, copy))) {
+                ContentValues name = new ContentValues();
+                name.put(MediaStore.MediaColumns.DISPLAY_NAME, free);
+                resolver.update(copy, name, null, null);
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "old copy in Downloads", e);
+        }
+        String name = name(resolver, copy);
+        return name == null ? config.exportName() : name;
+    }
+
+    private static String name(ContentResolver resolver, Uri copy) {
+        try (Cursor row = resolver.query(copy, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+            return row != null && row.moveToFirst() ? row.getString(0) : null;
+        } catch (RuntimeException e) {
+            Log.w(TAG, "name of the copy in Downloads", e);
+            return null;
+        }
+    }
+
+    /**
+     * Our earlier copies, unfinished ones too. Without a permission only our own files are found here.
+     * A copy the owner has renamed or moved to a folder is his.
+     */
+    private Map<Uri, String> exported(ContentResolver resolver) {
+        Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        Bundle query = new Bundle();
+        Uri all = Compat.includingPending(downloads, query);
+        query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.MediaColumns.RELATIVE_PATH + " = ?");
+        query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                new String[]{Environment.DIRECTORY_DOWNLOADS + "/"});
+        String exportName = config.exportName();
+        int dot = exportName.lastIndexOf('.');
+        int extension = dot < 0 ? exportName.length() : dot;
+        Pattern copies = Pattern.compile(Pattern.quote(exportName.substring(0, extension))
+                + "( \\(\\d+\\))?" + Pattern.quote(exportName.substring(extension)));
+        Map<Uri, String> found = new LinkedHashMap<>();
+        try (Cursor rows = resolver.query(all, new String[]{MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME}, query, null)) {
+            while (rows != null && rows.moveToNext()) {
+                String name = rows.getString(1);
+                if (name != null && copies.matcher(name).matches()) {
+                    found.put(ContentUris.withAppendedId(downloads, rows.getLong(0)), name);
+                }
+            }
+        }
+        return found;
+    }
+
+    private TranslationSource.Request request(String text, TranslationSource.Kind kind) {
+        return new TranslationSource.Request(text, sentence, lang, kind);
+    }
+
+    /** The source may handle translation buttons or leave them to the external translator. */
+    private void requestTranslation(String text, TranslationSource.Kind kind) {
+        Words w = words;
+        if (w == null) return;
+        int mine = translationId;
+        String target = lang;
+        Runnable external = () -> {
+            if (currentTranslation(w, mine, target)) translate(text);
+        };
+        if (translationSource == null || !translationSource.translate(request(text, kind), external, result -> {
+            if (currentTranslation(w, mine, target)) acceptSupplement(result);
+        }, result -> {
+            if (currentTranslation(w, mine, target)) acceptSentence(w, result);
+        })) external.run();
+    }
+
+    private boolean currentTranslation(Words w, int mine, String target) {
+        return isOpen() && words == w && translationId == mine && target.equals(lang);
+    }
+
+    private void closeTranslation() {
+        translationId++;
+        if (translationSource != null) translationSource.close();
+    }
+
+    /** The requested text in Google Translate. */
+    private void translate(String text) {
+        if (words == null) return;
+        try {
+            Intent intent = TargetLang.isBuiltIn(lang)
+                    ? new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                            .putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+                    : new Intent(Intent.ACTION_VIEW, translateUri(text, lang));
+            activity.startActivity(intent.setPackage(TRANSLATOR));
+        } catch (ActivityNotFoundException e) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text, lang)));
+            } catch (ActivityNotFoundException noBrowser) {
+                message(activity.getString(R.string.kit_no_translator));
+            }
+        }
+    }
+
+    static Uri translateUri(String text, String lang) {
+        return Uri.parse("https://translate.google.com/").buildUpon()
+                .appendQueryParameter("sl", "en").appendQueryParameter("tl", lang)
+                .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
+    }
+
+    /** The tapped word or phrase and its sentence in ChatGPT. */
+    private void askChatGpt() {
+        if (words == null) return;
+        String prompt = activity.getString(R.string.kit_chatgpt_prompt, words.word(), sentence, TargetLang.english(lang));
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)
+                    .putExtra(Intent.EXTRA_TEXT, prompt));
+        } catch (ActivityNotFoundException e) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW, chatGptUri(prompt)));
+            } catch (ActivityNotFoundException noBrowser) {
+                message(activity.getString(R.string.kit_no_chatgpt));
+            }
+        }
+    }
+
+    static Uri chatGptUri(String prompt) {
+        return Uri.parse("https://chatgpt.com/").buildUpon()
+                .appendQueryParameter("q", prompt).build();
+    }
+
+    // ---------------------------------------------------------------- dictionary
+
+    /** Unpacks the dictionary ahead of the first tap. */
+    public static void prepare(Context app) {
+        WORKER.execute(() -> {
+            try { dict(app); } catch (IOException | RuntimeException e) { Log.e(TAG, "dictionary", e); }
+        });
+    }
+
+    private static Dicts.Opened dict(Context app) throws IOException {
+        Dicts.Opened downloaded = Dicts.open(app, dict);
+        if (downloaded != null) return dict = downloaded;
+        SharedPreferences p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        File file = new File(app.getNoBackupFilesDir(), "dict.tsv");
+        long installed;
+        try {
+            installed = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IOException(e);
+        }
+        if (!file.exists() || p.getLong("dict", 0) != installed) {
+            File part = new File(file.getPath() + ".part");
+            try (InputStream in = app.getAssets().open("dict.tsv")) {
+                Files.copy(in, part.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            if (!part.renameTo(file)) throw new IOException("can't rename " + part);
+            p.edit().putLong("dict", installed).apply();
+        }
+        return dict = Dicts.openFile(TargetLang.BUILT_IN, Long.toString(installed), file, null, dict);
+    }
+
+    // ---------------------------------------------------------------- views
+
+    private TextView text(int sp) {
+        TextView t = new TextView(activity);
+        t.setTextSize(sp);
+        t.setTextColor(activity.getColor(R.color.kit_text));
+        return t;
+    }
+
+    private int dp(int n) { return Ui.dp(activity, n); }
+}

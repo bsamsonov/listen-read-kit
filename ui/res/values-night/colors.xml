@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reading colors: every text has a contrast of at least 5:1 with what is under it. -->
+<resources>
+    <color name="kit_background">#15181D</color>
+    <color name="kit_surface">#22272F</color>
+    <color name="kit_text">#E9E4D8</color>
+    <color name="kit_muted">#A9AFB9</color>
+    <color name="kit_accent">#F2B866</color>
+    <color name="kit_on_accent">#231A08</color>
+    <color name="kit_selected">#453A26</color>
+</resources>

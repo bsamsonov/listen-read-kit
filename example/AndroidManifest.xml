@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.reader">
+
+    <!-- Downloading dictionaries of other languages. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Cards in AnkiDroid: the permission, and without the query Android 11+ hides AnkiDroid from the app. -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
+    <queries>
+        <provider android:authorities="com.ichi2.anki.flashcards" />
+    </queries>
+
+    <application
+        android:label="Reader"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        <activity
+            android:name=".ReadingActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name="io.github.bsamsonov.listenreadkit.ui.LanguageActivity"
+            android:exported="false" />
+    </application>
+</manifest>

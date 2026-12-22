@@ -1,0 +1,184 @@
+# Listen Read Kit
+
+A Java toolkit for reading and listening apps with book parsing, English–Russian dictionary lookup,
+vocabulary cards and AnkiDroid integration. It is built with JDK 17 and the Android SDK tools.
+
+| Module | Contents | Android | Depends on |
+|---|---|---|---|
+| `core` | Word and phrase selection, lemmatization, dictionary, cards, TSV and shared settings logic | No | — |
+| `text` | EPUB, FB2, HTML and TXT parsing, table of contents | No | `core` |
+| `anki` | AnkiDroid content provider integration | Yes | `core` |
+| `ui` | Word card, settings, theme and UI helpers | Yes | `core`, `anki` |
+
+Packages are named `io.github.bsamsonov.listenreadkit.<module>`.
+
+## Using the kit
+
+From the application repository root, add the kit as a subtree.
+
+```sh
+git subtree add --prefix=kit /path/to/listen_read_kit main --squash
+```
+
+For an Android app with its build script in `app/`, include the modules you need in its source paths.
+
+```bash
+SOURCES=(src ../kit/core/src ../kit/text/src ../kit/anki/src ../kit/ui/src)
+```
+
+Compile `../kit/ui/res` with `aapt2 compile --dir` and include the resulting ZIP alongside
+the app resources in `aapt2 link`. Pass `--extra-packages io.github.bsamsonov.listenreadkit.ui`
+to generate the kit's `R` class. All kit resource names start with `kit_`.
+The Android modules target API 35 and support Android 10 (API 29) and later.
+
+## Dictionary
+
+The English–Russian WikDict data (from Wiktionary via DBnary, CC BY-SA 4.0) is downloaded and converted locally.
+The SQLite database and generated TSV are excluded from version control. From the application repository root, run:
+
+```sh
+bash kit/tools/get_dict.sh
+mkdir -p kit/assets
+python3 kit/tools/build_dict.py kit/dict/en-ru.sqlite3 kit/assets/dict.tsv
+```
+
+The application should run these steps when the dictionary is missing or needs rebuilding.
+Link `../kit/assets` and `../kit/notices` with `aapt2 link -A` from `app/` to package the
+dictionary as `assets/dict.tsv` and include its [license and attribution](notices/NOTICE.txt).
+
+## Translation languages
+
+Russian is built in. The catalog `dicts/dicts.tsv` lists downloadable English dictionaries for Ukrainian,
+German, French, Spanish and Polish, with their versions, sizes and SHA-256 digests. The compressed files
+are at https://github.com/bsamsonov/listen-read-kit/releases/download/dicts/.
+Installed apps download from this address by file name: a new version gets a new name, a published file is never
+changed or deleted.
+To enable translation languages in a host app, add `-A ../kit/dicts` to `aapt2 link` so that
+`assets/dicts.tsv` ships alongside `assets/dict.tsv`. Declare the Internet permission and the language
+screen in the app manifest:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<!-- Inside application: -->
+<activity android:name="io.github.bsamsonov.listenreadkit.ui.LanguageActivity"
+    android:exported="false" />
+```
+
+The Translation section of settings then has a language row for choosing, downloading, updating and
+deleting dictionaries. Without the catalog the kit uses Russian only. Each language has its own
+Anki deck and note type, and transfer from the words file uses the language of each saved word.
+
+## Translation buttons and missing entries
+
+With the three-argument `WordCard(Activity, Runnable, Config)` constructor, dictionary entries are shown
+with their selectable senses. If a word is absent, the card immediately shows "Not in the dictionary"
+after the offline lookup, highlights **Translate word**, and allows saving to the words file with an
+empty translation. An unknown phrase cannot be saved until it has a translation. **Translate word**,
+**Translate phrase** and **Translate sentence** open the Google Translate app, or its website if the
+app is unavailable. External translations do not populate the card.
+
+The Translation settings section shows the dictionary language row when a catalog is available.
+Without a catalog or additional translation controls the section is hidden. Existing translator
+preferences are left intact.
+
+`WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
+ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
+device, and only on the user's tap.
+
+## Connecting the word card
+
+[`example/`](example) is the smallest app with the card and the settings screen: a manifest, a reading
+activity and a settings activity. `bash test.sh` compiles it against the public API of the kit.
+
+| The host must | Otherwise |
+|---|---|
+| Build the configuration with `WordCard.Config.builder()`, every value set | `build()` throws `IllegalStateException` |
+| Put the card into the layout, and `card.buttons` (height `WRAP_CONTENT`) at the bottom of the screen | No save, close or translate buttons |
+| Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed or released, lookups are not cancelled |
+| Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not saved after the answer to the AnkiDroid question |
+| Close an open card on Back | Back leaves the screen |
+| Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
+| Declare `<queries>` with the provider `com.ichi2.anki.flashcards` | On Android 11 and later AnkiDroid is not seen: words go to the file only |
+| Declare `android.permission.INTERNET` | Dictionaries of other languages cannot be downloaded |
+| Declare `ui.LanguageActivity` | The language row of the settings crashes the app |
+| Package `assets/dict.tsv` (see Dictionary) | The card shows an error instead of senses |
+
+The card looks for AnkiDroid itself. `WordCard.prepare(context)` unpacks the dictionary before the first tap.
+`Words.next`, `Words.heard` and `Words.range` give the `Words` to open the card with.
+
+## Data the kit keeps
+
+Updates of an app must go on reading this data, and so must an older version of the app.
+
+The preferences file `settings` (`WordCard.PREFS`):
+
+| Key | Value |
+|---|---|
+| `deck`, `deck_<lang>` | The Anki deck named by the user, for Russian and for another language |
+| `night` | `true` night, `false` day; absent: as the system |
+| `dict_lang` | The chosen language of the translations; absent: `ru` |
+| `dict` | When the app was installed or updated, as of the last unpacking of `dict.tsv` |
+
+`words.tsv` in the external files directory of the app is UTF-8, separated by tabs, with the header
+`word ipa translation example source added status`. A row for Russian has these seven columns; a row for
+another language has an eighth, the language code. Tabs and line breaks inside a value become spaces, `added`
+is a date as `2026-01-31`, `status` is written as `new`. A duplicate is the same word, ignoring case, in the
+same language: its row is not added again, an empty translation is filled in, another one is left as it is.
+Rows with other numbers of columns are not read, so columns cannot be added or moved.
+
+After each save the file is copied to Downloads under the export name of the configuration, and the
+earlier copies made by the app (also `name (1).tsv`) are removed.
+
+Anki note types are named by `modelName` for Russian and `modelName (German)` and the like for other
+languages; default decks follow the same rule with `defaultDeck`. The fields are `Word`, `IPA`, `Translation`,
+`Example`, `Source`, the card templates `EN -> RU` and `RU -> EN` (with the code of the language). Renaming
+any of them leaves the notes of earlier versions behind.
+
+The built-in language is Russian: it needs no download and its names have no suffix.
+
+## Public API and versions
+
+Classes that are public only because another module of the kit uses them are internal, with no promise
+of compatibility:
+
+- `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
+  `DictStore`, `DictVersion`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
+  `WordActions`, `WordsTsv`.
+
+Before 1.0 a minor version may change the API, a patch version may not.
+
+## Translation extension
+
+A host can supply a source per reading activity using
+`WordCard(Activity, Runnable, Config, TranslationSource)`. Implement the public interfaces
+in `io.github.bsamsonov.listenreadkit.ui`:
+
+- `TranslationSource.lookup(Request, Consumer<Result>)` optionally fills missing dictionary entries.
+  The source returns a cancellable lookup with a loading message. Cached results can arrive immediately.
+- `TranslationSource.translate(Request, Runnable, Consumer<Result>, Consumer<String>)` handles an
+  explicit translation action, optionally supplying supplementary senses or a sentence translation for
+  sense selection. Returning false delegates to the external translator.
+- `TranslationSource.onStart()`, `onStop()` and `close()` do nothing by default.
+- Forward the activity's `onStart()`, `onStop()` and `onDestroy()` to the card. The card forwards
+  lifecycle events, cancels outstanding lookups and dismisses translation UI when it closes or changes.
+- Override `protected TranslationSettings translationSettings()` in the settings subclass to add
+  controls to the Translation section. Its `create(Activity, SharedPreferences, RowFactory)` builds
+  controls using the host's row style, and `refresh(String lang)` updates them on resume and language changes.
+  The default hook returns null.
+
+The interfaces document the main-thread callback and cancellation contracts. Sources can create
+entries with `new WordDict.Entry(headword, senses)` and `new WordDict.Sense(pos, gloss, translations)`,
+or use `WordDict.translated(word, translation)` for a single untagged sense.
+
+## Book text for tools
+
+`bash tools/book_text.sh <book>` prints the blocks of a book as TSV; the format is described in
+`text/cli`, class `BookText`.
+
+## Tests and license
+
+Run `bash test.sh` with JDK 17 and Python 3. When the Android SDK is installed it also compiles the
+Android modules with SDK Platform 35 and Build Tools 35.0.0 and checks against SDK Platform 29 that
+only `ui/Compat` uses anything newer than Android 10.
+
+Code is licensed under the [MIT License](LICENSE).

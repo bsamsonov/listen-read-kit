@@ -1,0 +1,137 @@
+package io.github.bsamsonov.listenreadkit.ui;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ImageSpan;
+import android.view.HapticFeedbackConstants;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Looks shared by the screens and the word card; the colors are in res/values*. */
+public final class Ui {
+    private Ui() {}
+
+    public static int dp(Context c, int n) { return (int) (n * c.getResources().getDisplayMetrics().density); }
+
+    public static float pixelsToSp(Context c, float pixels) {
+        return Compat.pixelsToSp(pixels, c.getResources().getDisplayMetrics());
+    }
+
+    public static void systemBars(Window window) {
+        Context c = window.getContext();
+        window.setStatusBarColor(c.getColor(R.color.kit_background));
+        window.setNavigationBarColor(c.getColor(R.color.kit_background));
+        Compat.lightBars(window, !ThemedActivity.isNight(c.getResources().getConfiguration()));
+    }
+
+    /** Common header for the full-screen settings and contents. */
+    public static LinearLayout header(Context c, int title, Runnable close) {
+        LinearLayout header = new LinearLayout(c);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinimumHeight(dp(c, 64));
+        header.setPaddingRelative(0, 0, dp(c, 12), 0);
+        header.setBackgroundColor(c.getColor(R.color.kit_surface));
+        Button back = button(c, false);
+        back.setText("←");
+        back.setTextSize(28);
+        back.setPadding(0, 0, 0, 0);
+        back.setContentDescription(c.getText(R.string.kit_back));
+        back.setOnClickListener(v -> close.run());
+        header.addView(back, dp(c, 56), dp(c, 64));
+        TextView heading = new TextView(c);
+        heading.setText(title);
+        heading.setTextSize(22);
+        heading.setTextColor(c.getColor(R.color.kit_text));
+        heading.setAccessibilityHeading(true);
+        header.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        return header;
+    }
+
+    /** A thin rounded scroll thumb in the text colour, a third opaque, with no track. */
+    public static void scrollbar(View view, int textColor) {
+        Context c = view.getContext();
+        GradientDrawable thumb = new GradientDrawable();
+        thumb.setColor((textColor & 0x00FFFFFF) | 0x55000000);
+        thumb.setCornerRadius(dp(c, 2));
+        view.setVerticalScrollbarThumbDrawable(new InsetDrawable(thumb, dp(c, 1), 0, dp(c, 2), 0));
+        view.setVerticalScrollbarTrackDrawable(null);
+        view.setScrollBarSize(dp(c, 6));
+        view.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+    }
+
+    public static GradientDrawable rounded(Context c, int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(c.getColor(color));
+        d.setCornerRadius(dp(c, radiusDp));
+        return d;
+    }
+
+    public static final int MAIN = 0, SECOND = 1;
+    static final int PLAIN = 2;
+    public static final int OUTLINE = 3;
+    /** Height in dp of the buttons pressed on the run. */
+    public static final int BIG = 64;
+
+    public static Button button(Context c, boolean main) {
+        Button b = new Button(c);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setMaxLines(1);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setStateListAnimator(null);
+        style(b, main ? MAIN : PLAIN);
+        return b;
+    }
+
+    public static Button bigButton(Context c, boolean main) {
+        Button b = button(c, main);
+        b.setTextSize(20);
+        style(b, main ? MAIN : SECOND);
+        b.setPadding(0, 0, 0, 0);
+        return b;
+    }
+
+    /** MAIN is filled, SECOND pale, PLAIN only text, OUTLINE has a border. */
+    public static void style(Button b, int style) {
+        if (Integer.valueOf(style).equals(b.getTag())) return;
+        b.setTag(style);
+        Context c = b.getContext();
+        boolean main = style == MAIN;
+        int on = c.getColor(main ? R.color.kit_on_accent : R.color.kit_accent);
+        int off = c.getColor(R.color.kit_muted);
+        b.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{main ? on : off, on}));
+        GradientDrawable shape = rounded(c, R.color.kit_accent, 22);
+        shape.setColor(main ? new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{off, c.getColor(R.color.kit_accent)})
+                : ColorStateList.valueOf(style == SECOND ? c.getColor(R.color.kit_selected) : 0));
+        if (style == OUTLINE) shape.setStroke(dp(c, 1), on);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.kit_selected)), shape,
+                rounded(c, R.color.kit_accent, 22)));
+        b.setPadding(dp(c, 16), 0, dp(c, 16), 0);
+    }
+
+    /** The icon next to the text, not at the edge of a wide button; as high as the capitals, in the color of the text. */
+    public static CharSequence withIcon(Context c, int icon, String text) {
+        SpannableString s = new SpannableString("i  " + text);
+        Drawable d = c.getDrawable(icon).mutate();
+        d.setTint(c.getColor(R.color.kit_on_accent));
+        d.setBounds(0, 0, dp(c, 24), dp(c, 24));
+        s.setSpan(new ImageSpan(d, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    /** "Hit": the strongest of the short ones that need no permission. Silent if the phone's touch vibration is off. */
+    public static void buzz(View v) { v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); }
+}
