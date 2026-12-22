@@ -14,11 +14,15 @@ Packages are named `io.github.bsamsonov.listenreadkit.<module>`.
 
 ## Using the kit
 
-From the application repository root, add the kit as a subtree.
+From the application repository root, add the kit as a submodule.
 
 ```sh
-git subtree add --prefix=kit /path/to/listen_read_kit main --squash
+git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
 ```
+
+The application stays on the commit it has recorded. To move it to a newer one, check that commit out in `kit/`
+and commit the change in the application. Clone the application with `git clone --recursive`.
+The dictionary and the build output inside `kit/` are ignored by the kit's own `.gitignore`.
 
 For an Android app with its build script in `app/`, include the modules you need in its source paths.
 
