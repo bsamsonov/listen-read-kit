@@ -266,6 +266,9 @@ final class BooksTest {
         eq(List.of("Introduction", "lead", "AB😀 C", "Next", "New", "Quote", "Inside", "One", "Two",
                 "Entities —–… «» “”‘’ <>'\" © &unknown; <hi> &amp; x] < 5", "Unclosed tail"), texts(html));
         eq(List.of("2:0:Introduction"), toc(html));
+        // The ends of both tables, a word with an accent, a name in the wrong case
+        eq("C\u00f3rdoba \u00a0\u00a1\u00d6\u00ff \u0152\u03a9\u03c9\u2020\u2666' &OACUTE; &oacute", Markup.entities(
+                "C&oacute;rdoba &nbsp;&iexcl;&Ouml;&yuml; &OElig;&Omega;&omega;&dagger;&diams;&apos; &OACUTE; &oacute"));
         eq(Block.CITE, html.blocks.get(5).kind);
         eq(Block.CITE, html.blocks.get(6).kind);
         styles(html.blocks.get(2), 0, 2, Block.BOLD, 2, 4, Block.BOLD | Block.ITALIC, 4, 6, Block.BOLD);

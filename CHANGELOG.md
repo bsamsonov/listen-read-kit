@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.1.4 (unreleased)
+
+- All character names of HTML 4, such as `&oacute;` and `&Ouml;`, are read; before, only the most common ones were. The
+  text of a book with the other names changes, and with it the number of its words.
+
 ## 0.1.3 (2026-12-23)
 
 - `Books.supported` and `TocTree.Node.parent` are public. `TocTree.Node.hasChildren` can no longer be written.
