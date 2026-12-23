@@ -37,11 +37,12 @@ for example a weight. `buttons` wants `WRAP_CONTENT`.
 | `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
 | `isOpen()` | Whether the card is visible |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
-| `onStop()` | Calls `onStop()` of the source. Lookups go on |
-| `onDestroy()` | Cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
+| `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
+| `onDestroy()` | Stores the typed translation, dismisses the delete dialog, cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
 | `onRequestPermissionsResult(int)` | Saves the waiting word after the AnkiDroid question. Other request codes are ignored |
 | `prepare(Context)` | Static. Unpacks the dictionary in the background. Pass the application context |
 | `wordsFile(Context)` | Static. The file `words.tsv` in the external files directory |
+| `ownFile(Context)` | Static. The file `own_translations.tsv` in the same directory |
 | `deckKey(Context)` | Static. The preferences key of the deck for the current translation language |
 | `REQ_ANKI` | The request code of the AnkiDroid permission. Keep it free in the activity |
 | `PREFS`, `PREF_DECK` | The preferences file of the kit and the deck key of Russian. For the current language use `deckKey` |
@@ -56,7 +57,8 @@ The sentence saved as the example, and sent to the source, is `Words.sentence()`
 1. The card shows a loading message while the dictionary is searched. The save button is disabled.
 2. When entries are found, the first sense of the first entry is chosen. A tap chooses or unchooses a sense.
    Senses of one headword can be combined; a sense of another headword starts the choice over.
-3. When a word is not found, the translation source is asked, if there is one. While it works, a single word can already be saved
+3. When a word is found in the reader's own dictionary, its senses are shown first, with Edit and Delete buttons.
+   Otherwise, when a word is not found, the translation source is asked, if there is one. While it works, a single word can already be saved
    to the file without a translation; a selected phrase cannot.
 4. The save button reads "To Anki" or "To file". The saved translation is the chosen senses in the order of tapping, joined with `; `.
    The saved word is the headword of the chosen senses, or the selected text when there is no entry.
@@ -66,7 +68,13 @@ The sentence saved as the example, and sent to the source, is `Words.sentence()`
 The first save with AnkiDroid and no permission asks for it. The card asks once per card object;
 after a refusal words go to the file.
 
-If the dictionary cannot be opened, the card shows the exception message and offers to save the word to the file.
+Text typed into the Own translation field is kept in `own_translations.tsv` on closing the field, on stopping the
+activity and on saving the word. An empty field leaves the earlier translation intact. Delete asks for confirmation.
+Saving to AnkiDroid and `words.tsv` requires the save button. Editing or deleting a translation leaves existing
+notes and saved words intact.
+
+If the dictionary cannot be opened, the card shows the exception message. The reader's own entry is still available
+when present. Otherwise the card offers the Own translation field and, for a single word, saving to the file.
 The source is not asked in this case.
 
 The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app
@@ -75,8 +83,9 @@ or website. The ChatGPT button does not use the source.
 ### Contracts
 
 - Call all instance methods on the main thread. This includes `open`.
-- `prepare`, `wordsFile` and `deckKey` currently work from any thread. `wordsFile` and `deckKey` may touch the disk.
-- One background thread, shared by all cards of the process, unpacks and searches the dictionary. A second one saves words, in order.
+- `prepare`, `wordsFile`, `ownFile` and `deckKey` currently work from any thread. The file accessors and `deckKey` may touch the disk.
+- One background thread, shared by all cards of the process, unpacks and searches the dictionary and reads and writes
+  the reader's dictionary. A second one saves words and exports copies to Downloads, in order.
 - A save that has started goes on after the card is closed or destroyed. Only its message is dropped.
 - The card does not keep its state. A recreated activity has a closed card.
 - Saving needs no storage permission. Data files are described in [Data the kit keeps](../../README.md#data-the-kit-keeps).
@@ -84,7 +93,7 @@ or website. The ChatGPT button does not use the source.
 ## WordCard.Config
 
 An immutable set of the values in which apps differ. Create it with `Config.builder()`; `build()` throws `IllegalStateException`
-naming the first value that is not set. Empty strings are not rejected.
+naming the first required value that is not set. Empty strings are not rejected.
 
 | Builder method | Accessor | Meaning |
 |---|---|---|
@@ -92,6 +101,7 @@ naming the first value that is not set. Empty strings are not rejected.
 | `modelName` | `modelName()` | The Anki note type. Other languages add their name |
 | `tags` | `tags()` | Anki tags, separated by spaces |
 | `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
+| `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. Default `null` means no copy |
 | `closeLabel` | `closeLabel()` | String resource of the close button of the card |
 
 Do not rename `defaultDeck`, `modelName` or `exportName` between versions of your app without need:
@@ -121,8 +131,8 @@ How the card treats your answers:
 
 - A `lookup` answer of `null`, with a `null` entry or with no senses shows "Not in the dictionary".
 - `done` may be called inside `lookup` for a cached answer. The `Lookup` you return then is ignored.
-- `supplement` adds selectable senses above the dictionary entries, or shows them alone if there are none. A later call replaces
-  the earlier one. A `null` or empty result does nothing.
+- `supplement` adds selectable senses above the dictionary entries and below the reader's own entry when present.
+  A later call replaces the earlier supplement. A `null` or empty result does nothing.
 - `sentenceHint` takes a translation of the whole sentence. The card uses it to choose a dictionary sense. It does so only
   for Russian, for a single word, after the dictionary has answered, and while the reader has not tapped a sense.
   The card does not display the text.

@@ -3,6 +3,7 @@ package io.github.bsamsonov.listenreadkit.ui;
 import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
 import io.github.bsamsonov.listenreadkit.core.Card;
 import io.github.bsamsonov.listenreadkit.core.EntryOrder;
+import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
 import io.github.bsamsonov.listenreadkit.core.SenseGroups;
 import io.github.bsamsonov.listenreadkit.core.SenseHint;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
@@ -12,6 +13,7 @@ import io.github.bsamsonov.listenreadkit.core.Words;
 import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentUris;
@@ -48,6 +50,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -58,11 +61,14 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -76,12 +82,13 @@ public final class WordCard extends LinearLayout {
     /** The translation row (56 dp) and its gap above the save and close row. */
     public static final int TRANSLATION_BAR_HEIGHT = 64;
     private static final String TAG = "ListenReadKit";
+    private static final String PREF_OWN_COPIES = "own_translation_copies";
     private static final String TRANSLATOR = "com.google.android.apps.translate";
     private static final String CHATGPT = "com.openai.chatgpt";
 
-    /** What one app differs in; {@link #builder()} requires every value. */
+    /** What one app differs in; {@link #builder()} requires every value except ownExportName. */
     public static final class Config {
-        private final String defaultDeck, modelName, tags, exportName;
+        private final String defaultDeck, modelName, tags, exportName, ownExportName;
         private final int closeLabel;
 
         private Config(Builder b) {
@@ -89,6 +96,7 @@ public final class WordCard extends LinearLayout {
             modelName = required(b.modelName, "modelName");
             tags = required(b.tags, "tags");
             exportName = required(b.exportName, "exportName");
+            ownExportName = b.ownExportName;
             if (b.closeLabel == 0) throw new IllegalStateException("WordCard.Config: closeLabel is not set");
             closeLabel = b.closeLabel;
         }
@@ -104,10 +112,11 @@ public final class WordCard extends LinearLayout {
         public String modelName() { return modelName; }
         public String tags() { return tags; }
         public String exportName() { return exportName; }
+        public String ownExportName() { return ownExportName; }
         public int closeLabel() { return closeLabel; }
 
         public static final class Builder {
-            private String defaultDeck, modelName, tags, exportName;
+            private String defaultDeck, modelName, tags, exportName, ownExportName;
             private int closeLabel;
 
             private Builder() {}
@@ -120,6 +129,8 @@ public final class WordCard extends LinearLayout {
             public Builder tags(String value) { tags = value; return this; }
             /** The name of the copy of words.tsv in Downloads. */
             public Builder exportName(String value) { exportName = value; return this; }
+            /** The optional name of the copy of own_translations.tsv in Downloads. */
+            public Builder ownExportName(String value) { ownExportName = value; return this; }
             /** The string resource of the button that closes the card. */
             public Builder closeLabel(int value) { closeLabel = value; return this; }
 
@@ -150,7 +161,7 @@ public final class WordCard extends LinearLayout {
     private final Button translateWord;
     /** The row of the translate buttons. */
     private final View translationBar;
-    /** For a translation of the reader's own; shown only where the card has none and only after its button. */
+    /** For a translation of the reader's own, shown after its button or Edit. */
     private final EditText own;
 
     private volatile Words words;
@@ -172,6 +183,14 @@ public final class WordCard extends LinearLayout {
     private boolean unknownPhrase;
     private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
+    private String dictionaryError;
+    private WordDict.Entry ownEntry;
+    private AlertDialog deleteDialog;
+    private OwnEdit ownEdit;
+    /** Kept across onStop and the save after a permission question. Worker only. */
+    private static final class OwnEdit {
+        boolean replaced;
+    }
     private TranslationSource.Result pendingSupplement;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
     private WordDict.Entry supplementEntry;
@@ -313,10 +332,16 @@ public final class WordCard extends LinearLayout {
     }
 
     private void openOwnTranslation() {
-        if (words == null) return;
+        if (words == null || dictionaryPending) return;
         cancelLookup();   // its answer would take the field away with what has been typed
         senses.removeAllViews();
+        chosen.clear();
+        rows.clear();
+        entry = null;
+        ownEdit = new OwnEdit();
         own.setVisibility(VISIBLE);
+        own.setText(joined(ownEntry));
+        own.setSelection(own.length());
         ownChanged();
         own.requestFocus();
         own.post(() -> { if (typing()) keyboard().showSoftInput(own, InputMethodManager.SHOW_IMPLICIT); });
@@ -331,12 +356,44 @@ public final class WordCard extends LinearLayout {
         add.setEnabled(!unknownPhrase);
     }
 
-    /** Closes the field and forgets what was typed. */
+    private static String joined(WordDict.Entry entry) {
+        List<String> texts = new ArrayList<>();
+        if (entry != null) for (WordDict.Sense sense : entry.senses) texts.add(sense.translations);
+        return String.join("; ", texts);
+    }
+
+    /** Queues the text before the card can change its word or language. */
+    private void storeOwnTranslation(Consumer<Boolean> done) {
+        String text = ownText();
+        if (text.isEmpty()) {
+            if (done != null) WORKER.execute(() -> done.accept(false));
+            return;
+        }
+        String word = words.word(), target = lang;
+        OwnEdit edit = ownEdit;
+        Context app = activity.getApplicationContext();
+        WORKER.execute(() -> {
+            try {
+                OwnTranslations own = new OwnTranslations(ownFile(app));
+                WordDict.Entry before = own.find(word, target);
+                boolean replaced = own.put(word, target, text, LocalDate.now());
+                edit.replaced |= replaced;
+                if (before == null || replaced) exportOwn(app);
+            } catch (IOException | RuntimeException e) {
+                ownFailed(app, e);
+            }
+            if (done != null) done.accept(edit.replaced);
+        });
+    }
+
+    /** Closes the field, keeping the text in the reader's dictionary. */
     private void dropOwnTranslation() {
         if (!typing()) return;
+        storeOwnTranslation(null);
         hideKeyboard();
         own.setVisibility(GONE);
         own.setText("");
+        ownEdit = null;
         translationBar.setVisibility(VISIBLE);
     }
 
@@ -385,11 +442,14 @@ public final class WordCard extends LinearLayout {
 
     /** For the host's {@code onStop}: let the translation source release UI-related resources. */
     public void onStop() {
+        storeOwnTranslation(null);
         if (translationSource != null) translationSource.onStop();
     }
 
     /** For the host's {@code onDestroy}: cancel translations and release the source. */
     public void onDestroy() {
+        dismissDelete();
+        dropOwnTranslation();
         cancelLookup();
         words = null;
         closeTranslation();
@@ -398,6 +458,7 @@ public final class WordCard extends LinearLayout {
 
     public void close() {
         if (!isOpen()) return;
+        dismissDelete();
         cancelLookup();
         closeTranslation();
         dropOwnTranslation();
@@ -409,6 +470,7 @@ public final class WordCard extends LinearLayout {
     }
 
     public void open(Words w, String source) {
+        dismissDelete();
         cancelLookup();
         closeTranslation();
         dropOwnTranslation();
@@ -422,6 +484,8 @@ public final class WordCard extends LinearLayout {
         manuallyChosen = false;
         dictionaryPending = true;
         dictionaryEntries = Collections.emptyList();
+        dictionaryError = null;
+        ownEntry = null;
         pendingSupplement = null;
         supplementEntry = null;
         supplementSection = null;
@@ -440,9 +504,10 @@ public final class WordCard extends LinearLayout {
         setVisibility(VISIBLE);
         buttons.setVisibility(VISIBLE);
         Context app = activity.getApplicationContext();
+        String target = lang;
         WORKER.execute(() -> {
             List<WordDict.Entry> found = new ArrayList<>();
-            String error = null, foundLang = null;
+            String error = null, foundLang = target;
             long started = System.nanoTime();
             try {
                 Dicts.Opened opened = dict(app);
@@ -455,8 +520,15 @@ public final class WordCard extends LinearLayout {
                 Log.e(TAG, "dictionary", e);
                 error = String.valueOf(e.getMessage());
             }
+            WordDict.Entry own = null;
+            try {
+                own = new OwnTranslations(ownFile(app)).find(w.word(), foundLang);
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "own_translations.tsv", e);
+            }
             Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
             String failed = error, answered = foundLang;
+            WordDict.Entry ownFound = own;
             main.post(() -> {
                 if (words != w || cardId != mine) return;
                 if (answered != null && !answered.equals(lang)) {
@@ -464,7 +536,8 @@ public final class WordCard extends LinearLayout {
                     pendingSupplement = null;
                     lang = answered;
                 }
-                show(found, failed);
+                ownEntry = ownFound;
+                show(found, failed, true);
             });
         });
     }
@@ -492,13 +565,18 @@ public final class WordCard extends LinearLayout {
         list.add(e);
     }
 
-    private void show(List<WordDict.Entry> found, String error) {
+    private void show(List<WordDict.Entry> found, String error, boolean askMissing) {
         dictionaryPending = false;
         dictionaryEntries = found;
+        dictionaryError = error;
         TranslationSource.Result supplement = pendingSupplement;
         pendingSupplement = null;
-        if (!found.isEmpty()) {
-            showEntries(found);
+        if (ownEntry != null || !found.isEmpty()) {
+            if (ownEntry != null) {
+                showOwnEntry();
+                addEntries(senses, found);
+                toggle(ownEntry, ownEntry.senses.get(0));
+            } else showEntries(found);
             message(error != null ? error : "");
             unknownPhrase = false;
             fileOnly = false;
@@ -508,8 +586,96 @@ public final class WordCard extends LinearLayout {
             return;
         }
         if (supplement != null) showSupplement(supplement);
-        else if (error != null || translationSource == null) showNotFound(error);
+        else if (!askMissing || error != null || translationSource == null) showNotFound(error);
         else lookupMissing(words);
+    }
+
+    private void showOwnEntry() {
+        LinearLayout ownSection = new LinearLayout(activity);
+        ownSection.setOrientation(VERTICAL);
+        TextView label = attribution(activity.getText(R.string.kit_own_translation));
+        ownSection.addView(label);
+        addEntries(ownSection, List.of(ownEntry));
+        LinearLayout actions = new LinearLayout(activity);
+        Button edit = ownButton(R.string.kit_own_edit, this::openOwnTranslation);
+        LayoutParams first = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        first.setMarginEnd(dp(8));
+        actions.addView(edit, first);
+        actions.addView(ownButton(R.string.kit_own_delete, this::confirmDelete),
+                new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        ownSection.addView(actions);
+        senses.addView(ownSection);
+    }
+
+    private Button ownButton(int label, Runnable action) {
+        Button b = Ui.button(activity, false);
+        Ui.style(b, Ui.OUTLINE);
+        b.setText(label);
+        b.setSingleLine(false);
+        b.setMinHeight(dp(48));
+        b.setOnClickListener(v -> { Ui.buzz(v); action.run(); });
+        return b;
+    }
+
+    private void confirmDelete() {
+        if (words == null || dictionaryPending || deleteDialog != null) return;
+        int mine = cardId;
+        deleteDialog = new AlertDialog.Builder(activity)
+                .setTitle(R.string.kit_own_delete_title)
+                .setMessage(R.string.kit_own_anki_unchanged)
+                .setNegativeButton(R.string.kit_dict_cancel, null)
+                .setPositiveButton(R.string.kit_own_delete, (dialog, which) -> {
+                    if (cardId == mine && deleteDialog == dialog) deleteOwnTranslation();
+                })
+                .create();
+        deleteDialog.setOnDismissListener(dialog -> { if (deleteDialog == dialog) deleteDialog = null; });
+        deleteDialog.show();
+    }
+
+    private void dismissDelete() {
+        if (deleteDialog != null) {
+            deleteDialog.dismiss();
+            deleteDialog = null;
+        }
+    }
+
+    private void deleteOwnTranslation() {
+        Words w = words;
+        if (w == null || ownEntry == null) return;
+        int mine = ++cardId;
+        String target = lang;
+        Context app = activity.getApplicationContext();
+        cancelLookup();
+        closeTranslation();
+        dictionaryPending = true;
+        senses.removeAllViews();
+        entry = null;
+        chosen.clear();
+        rows.clear();
+        supplementEntry = null;
+        supplementSection = null;
+        pendingSupplement = null;
+        manuallyChosen = false;
+        saved = false;
+        add.setEnabled(false);
+        WORKER.execute(() -> {
+            boolean removed = false;
+            try {
+                OwnTranslations own = new OwnTranslations(ownFile(app));
+                boolean existed = own.find(w.word(), target) != null;
+                own.remove(w.word(), target);
+                removed = true;
+                if (existed) exportOwn(app);
+            } catch (IOException | RuntimeException e) {
+                ownFailed(app, e);
+            }
+            boolean success = removed;
+            main.post(() -> {
+                if (words != w || cardId != mine) return;
+                if (success) ownEntry = null;
+                show(dictionaryEntries, dictionaryError, false);
+            });
+        });
     }
 
     private void showEntries(List<WordDict.Entry> found) {
@@ -627,13 +793,16 @@ public final class WordCard extends LinearLayout {
         cancelLookup();
         // The dictionary may still be loading when the source answers; its entries keep the first choice.
         if (dictionaryPending) pendingSupplement = result;
-        else if (!dictionaryEntries.isEmpty()) addSupplement(result);
+        else if (ownEntry != null || !dictionaryEntries.isEmpty()) {
+            if (!typing()) addSupplement(result);
+        }
         else showSupplement(result);
     }
 
     /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
     private void acceptSentence(Words w, String translation) {
-        if (words != w || !TargetLang.isBuiltIn(lang) || w.isPhrase() || dictionaryPending || manuallyChosen || saved) return;
+        if (words != w || !TargetLang.isBuiltIn(lang) || w.isPhrase() || dictionaryPending || manuallyChosen || saved
+                || ownEntry != null || typing()) return;
         WordDict.Sense hint = SenseHint.find(dictionaryEntries, translation);
         if (hint == null) return;
         for (WordDict.Entry e : dictionaryEntries) {
@@ -681,7 +850,7 @@ public final class WordCard extends LinearLayout {
         supplementSection.setOrientation(VERTICAL);
         addEntries(supplementSection, List.of(result));
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
-        senses.addView(supplementSection, 0);
+        senses.addView(supplementSection, ownEntry == null ? 0 : 1);
         if (chosenBefore) toggle(result, result.senses.get(0));
         scroll.scrollTo(0, 0);
     }
@@ -764,7 +933,6 @@ public final class WordCard extends LinearLayout {
         for (WordDict.Sense s : chosen) translations.add(s.translations);
         if (typing()) {
             translations.add(ownText());   // there are no senses to choose where the field is offered
-            hideKeyboard();
         }
         Card card = new Card(entry == null ? WordActions.line(w.word()) : entry.headword, "", String.join("; ", translations),
                 sentence, source, lang);
@@ -776,15 +944,33 @@ public final class WordCard extends LinearLayout {
         saved = true;
         add.setEnabled(false);
         message(activity.getString(R.string.kit_adding));
-        SAVER.execute(() -> {
-            String result = save(app, card, deck, available);
+        storeOwnTranslation(replaced -> SAVER.execute(() -> {
+            String result = save(app, card, deck, available, replaced);
             main.post(() -> { if (words == w && cardId == mine) message(result); });
-        });
+        }));
+        if (typing()) hideKeyboard();
     }
 
     public static File wordsFile(Context c) { return new File(c.getExternalFilesDir(null), "words.tsv"); }
 
-    private String save(Context c, Card card, String deck, boolean ankiAvailable) {
+    public static File ownFile(Context c) { return new File(c.getExternalFilesDir(null), "own_translations.tsv"); }
+
+    private void ownFailed(Context app, Exception e) {
+        Log.e(TAG, "own_translations.tsv", e);
+        main.post(() -> Toast.makeText(app, app.getString(R.string.kit_not_saved, e.getMessage()), Toast.LENGTH_LONG).show());
+    }
+
+    private void exportOwn(Context app) {
+        if (config.ownExportName() == null) return;
+        try {
+            byte[] snapshot = Files.readAllBytes(ownFile(app).toPath());
+            SAVER.execute(() -> export(app, config.ownExportName(), true, out -> out.write(snapshot)));
+        } catch (IOException | RuntimeException e) {
+            Log.e(TAG, "copy in Downloads", e);
+        }
+    }
+
+    private String save(Context c, Card card, String deck, boolean ankiAvailable, boolean ownReplaced) {
         File file = wordsFile(c);
         WordsTsv.Saved saved;
         try {
@@ -793,13 +979,14 @@ public final class WordCard extends LinearLayout {
             Log.e(TAG, "words.tsv", e);
             return c.getString(R.string.kit_not_saved, e.getMessage());
         }
-        String copy = export(c, file);
+        String copy = export(c, config.exportName(), false, out -> Files.copy(file.toPath(), out));
         if (card.translation.isEmpty()) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation));
         if (!ankiAvailable) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
         String model = TargetLang.model(config.modelName(), card.lang);
         switch (new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card)) {
             case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
-            case DUPLICATE: return withOther(c, saved, c.getString(R.string.kit_duplicate));
+            case DUPLICATE:
+                return withOther(c, saved, c.getString(ownReplaced ? R.string.kit_own_duplicate : R.string.kit_duplicate));
             case NO_ANKIDROID: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
             case NO_PERMISSION: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
             case NOTE_TYPE_CHANGED:
@@ -832,33 +1019,46 @@ public final class WordCard extends LinearLayout {
      * The old copy goes only when the new one can be seen.
      * Returns the name of the copy, null if there is none.
      */
-    private String export(Context c, File file) {
+    private interface ExportContent { void write(OutputStream out) throws IOException; }
+
+    private String export(Context c, String exportName, boolean ownCopy, ExportContent content) {
         ContentResolver resolver = c.getContentResolver();
+        SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        // A numbered copy may have the other export's requested name.
+        Set<String> ownCopies = new HashSet<>();
         Uri copy = null;
         try {
-            Map<Uri, String> old = exported(resolver);
+            ownCopies.addAll(prefs.getStringSet(PREF_OWN_COPIES, Collections.emptySet()));
+            Map<Uri, String> old = exported(resolver, exportName, ownCopy, ownCopies);
             ContentValues values = new ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, config.exportName());
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, exportName);
             values.put(MediaStore.MediaColumns.MIME_TYPE, "text/tab-separated-values");
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
             copy = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
             if (copy == null) throw new IOException("no entry in Downloads");
+            if (ownCopy) {
+                ownCopies.add(copy.toString());
+                if (!prefs.edit().putStringSet(PREF_OWN_COPIES, new HashSet<>(ownCopies)).commit())
+                    throw new IOException("can't record the own translations copy");
+            }
             try (OutputStream out = resolver.openOutputStream(copy)) {
                 if (out == null) throw new IOException("no file in Downloads");
-                Files.copy(file.toPath(), out);
+                content.write(out);
             }
             values.clear();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             if (resolver.update(copy, values, null, null) != 1) throw new IOException("not published in Downloads");
-            return replaceOld(resolver, old, copy);
+            return replaceOld(resolver, old, copy, exportName, ownCopies);
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "copy in Downloads", e);
             try {
-                if (copy != null) resolver.delete(copy, null, null);
+                if (copy != null && resolver.delete(copy, null, null) == 1) ownCopies.remove(copy.toString());
             } catch (RuntimeException e2) {
                 Log.e(TAG, "unfinished copy in Downloads", e2);
             }
             return null;
+        } finally {
+            if (ownCopy && copy != null) prefs.edit().putStringSet(PREF_OWN_COPIES, ownCopies).apply();
         }
     }
 
@@ -867,14 +1067,16 @@ public final class WordCard extends LinearLayout {
      * of our old copy, so the name stays the same from word to word; a file of an earlier install can't be touched
      * and keeps the plain one. Returns the name in the end.
      */
-    private String replaceOld(ContentResolver resolver, Map<Uri, String> old, Uri copy) {
+    private String replaceOld(ContentResolver resolver, Map<Uri, String> old, Uri copy, String exportName,
+                              Set<String> ownCopies) {
         try {
             String free = null;
             for (Map.Entry<Uri, String> e : old.entrySet()) {
                 if (resolver.delete(e.getKey(), null, null) != 1) continue;
-                if (free == null || e.getValue().equals(config.exportName())) free = e.getValue();
+                ownCopies.remove(e.getKey().toString());
+                if (free == null || e.getValue().equals(exportName)) free = e.getValue();
             }
-            if (free != null && !config.exportName().equals(name(resolver, copy))) {
+            if (free != null && !exportName.equals(name(resolver, copy))) {
                 ContentValues name = new ContentValues();
                 name.put(MediaStore.MediaColumns.DISPLAY_NAME, free);
                 resolver.update(copy, name, null, null);
@@ -883,7 +1085,7 @@ public final class WordCard extends LinearLayout {
             Log.w(TAG, "old copy in Downloads", e);
         }
         String name = name(resolver, copy);
-        return name == null ? config.exportName() : name;
+        return name == null ? exportName : name;
     }
 
     private static String name(ContentResolver resolver, Uri copy) {
@@ -899,14 +1101,13 @@ public final class WordCard extends LinearLayout {
      * Our earlier copies, unfinished ones too. Without a permission only our own files are found here.
      * A copy the owner has renamed or moved to a folder is his.
      */
-    private Map<Uri, String> exported(ContentResolver resolver) {
+    private Map<Uri, String> exported(ContentResolver resolver, String exportName, boolean ownCopy, Set<String> ownCopies) {
         Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
         Bundle query = new Bundle();
         Uri all = Compat.includingPending(downloads, query);
         query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.MediaColumns.RELATIVE_PATH + " = ?");
         query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
                 new String[]{Environment.DIRECTORY_DOWNLOADS + "/"});
-        String exportName = config.exportName();
         int dot = exportName.lastIndexOf('.');
         int extension = dot < 0 ? exportName.length() : dot;
         Pattern copies = Pattern.compile(Pattern.quote(exportName.substring(0, extension))
@@ -916,8 +1117,9 @@ public final class WordCard extends LinearLayout {
                 MediaStore.MediaColumns.DISPLAY_NAME}, query, null)) {
             while (rows != null && rows.moveToNext()) {
                 String name = rows.getString(1);
-                if (name != null && copies.matcher(name).matches()) {
-                    found.put(ContentUris.withAppendedId(downloads, rows.getLong(0)), name);
+                Uri uri = ContentUris.withAppendedId(downloads, rows.getLong(0));
+                if (name != null && copies.matcher(name).matches() && ownCopy == ownCopies.contains(uri.toString())) {
+                    found.put(uri, name);
                 }
             }
         }

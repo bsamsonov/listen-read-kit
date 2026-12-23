@@ -13,6 +13,9 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
   dictionary does. So a phrase can now be saved.
 - `WordActions.ownTranslation`, `WordActions.line`, `WordActions.canSave` and `WordCard.setLowRoom` are new. A host should use
   `android:windowSoftInputMode="adjustResize"` and call `setLowRoom` from its layout.
+- The reader's translations are kept in `own_translations.tsv` even when the card is closed without saving a word.
+  They appear first on the next tap and can be edited or deleted. `WordCard.ownFile(Context)`, `OwnTranslations`
+  and the optional `WordCard.Config.Builder.ownExportName(String)` for a copy in Downloads are new.
 
 ## 0.1.4 (2026-12-23)
 

@@ -215,6 +215,22 @@ See [Translation extension](../../README.md#translation-extension) for where suc
   over the old one and create a new `WordDict`.
 - Currently `lookup` changes no shared state, so one instance can serve several threads.
 
+## `OwnTranslations`
+
+A separate UTF-8 TSV dictionary of the reader's translations. Create it with `new OwnTranslations(File)`.
+Its first line is `own-translations\t1`, followed by the column names `word\tlang\tpos\ttranslations\tchanged`.
+The last column holds an ISO date. Several rows of the same word and language hold its senses in file order.
+
+| Member | Behavior |
+|---|---|
+| `find(String word, String lang)` | Returns a `WordDict.Entry` with empty glosses, or `null` if absent. Skips malformed rows |
+| `put(String word, String lang, String translation, LocalDate changed)` | Replaces the senses with one untagged sense or adds a new word. Returns true if an earlier, different translation was replaced. Blank or unchanged translations leave the file intact |
+| `remove(String word, String lang)` | Removes the senses of this word in this language |
+
+Words are compared on one line, ignoring case and the difference between straight and typographic apostrophes.
+The language is compared exactly. All three methods may throw `IOException`, including for an unknown file version.
+They perform disk I/O under a class-wide lock. Mutations preserve the bytes of other rows and replace the file atomically.
+
 ## `Card`
 
 One vocabulary card, plain text without HTML. All fields are public and final:

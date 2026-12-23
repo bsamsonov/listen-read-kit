@@ -10,6 +10,11 @@
     <string name="kit_select_phrase_hint">Long-press and drag to select a phrase</string>
     <string name="kit_not_in_dict">Not in the dictionary</string>
     <string name="kit_own_translation">Own translation</string>
+    <string name="kit_own_edit">Edit</string>
+    <string name="kit_own_delete">Delete</string>
+    <string name="kit_own_delete_title">Delete your translation?</string>
+    <string name="kit_own_anki_unchanged">A card already in Anki stays as it is.</string>
+    <string name="kit_own_duplicate">Already in Anki. The card in Anki keeps the old translation.</string>
     <string name="kit_translation_hint">Translation</string>
     <string name="kit_dict_loading">Preparing the dictionary…</string>
     <string name="kit_google_translate">Google Translate</string>
