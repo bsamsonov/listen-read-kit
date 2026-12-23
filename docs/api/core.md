@@ -142,9 +142,10 @@ The query can be a word or an expression. It then returns:
 
 1. the entry of the word as written, and entries of its possible base forms (plurals, verb forms,
    comparatives, irregular forms, some British spellings);
-2. if there is nothing, and the query is a single word starting with `un`, one entry under that word, made
+2. if there is nothing, and the query is a single word, the entry of that word with a point added (`etc.`, `viz.`);
+3. if there is still nothing, and the query is a single word starting with `un`, one entry under that word, made
    from the word without `un`. Its translations get the `negation` prefix and its non-empty glosses get `not: `;
-3. if there is still nothing, looser matches: stems of other parts of speech.
+4. if there is still nothing, looser matches: stems of other parts of speech.
 
 The order of entries and senses is adjusted by rules for English. For a verb form, verb senses come first.
 For a few words such as `found` or `saw`, the base verb comes before the word as written. Do not assume that

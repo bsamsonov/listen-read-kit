@@ -79,6 +79,9 @@ public final class WordDict {
         String normalized = Lemmatizer.normalize(word);
         List<Entry> entries = candidates(normalized, true);
         boolean single = normalized.indexOf(' ') < 0;
+        // Some keys end with a point (etc., viz.), which normalize removes from the query.
+        if (entries.isEmpty() && single && !normalized.isEmpty())
+            addEntries(normalized + ".", Kind.EXACT, true, false, entries);
         if (entries.isEmpty() && single) entries = negated(normalized, true);
         // WikDict often lacks the verb or the adjective: seated finds only the noun seat, regarded only the noun regard.
         // A stem of another part of speech is still better than nothing, and the word itself is not in the dictionary.

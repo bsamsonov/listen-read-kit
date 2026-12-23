@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - `docs/api/`: the classes and methods of each module, their contracts and examples.
 - A TXT book in UTF-16 or UTF-32 with a byte order mark is read correctly.
 - A book which declares no language is `ru` only if most of its letters are Cyrillic; before, one letter was enough.
+- The dictionary finds abbreviations whose headword ends with a point, such as `etc.` and `viz.`.
 
 ## 0.1.0 (2026-12-23)
 

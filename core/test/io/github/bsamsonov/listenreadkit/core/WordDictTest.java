@@ -114,6 +114,7 @@ final class WordDictTest {
                         List.of("bird", "meat"));
             }
             checkInflections(tsv);
+            checkPointKeys(tsv);
             Files.writeString(tsv, "one\tone\t\t\tодин");
             {
                 WordDict dict = new WordDict(tsv.toFile());
@@ -309,6 +310,25 @@ final class WordDictTest {
         expect(dict, "enquiries", "inquiry");
         partsOfSpeech(dict, "worked", "verb");
         first(dict, "worked", "работать");
+    }
+
+    private static void checkPointKeys(Path tsv) throws IOException {
+        Files.writeString(tsv, """
+                .	.			точка
+                etc.	etc.	adverb		и так далее
+                no	no	determiner		никакой
+                no.	No.	noun		номер
+                viz.	viz.	adverb		а именно
+                """);
+        WordDict dict = new WordDict(tsv.toFile());
+        expect(dict, "etc", "etc.");
+        expect(dict, "etc.", "etc.");
+        expect(dict, "Viz.", "viz.");
+        expect(dict, "no", "no");
+        expect(dict, "no.", "no");
+        expect(dict, "");
+        expect(dict, ".");
+        expect(dict, "?");
     }
 
     private static void suppliedEntry() {
