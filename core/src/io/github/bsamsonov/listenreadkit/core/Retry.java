@@ -3,6 +3,7 @@ package io.github.bsamsonov.listenreadkit.core;
 import java.util.function.Supplier;
 
 /** A blocking action that may fail with a runtime exception and is worth repeating. */
+@Internal
 public final class Retry {
     private Retry() {}
 

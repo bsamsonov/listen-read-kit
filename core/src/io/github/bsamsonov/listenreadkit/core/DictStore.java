@@ -23,6 +23,7 @@ import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static java.nio.file.StandardOpenOption.READ;
 
+@Internal
 public final class DictStore {
     private static final long RESERVE = 1024 * 1024;
     /** One download at a time. Not the lock of the readers: a card must not wait for the network. */

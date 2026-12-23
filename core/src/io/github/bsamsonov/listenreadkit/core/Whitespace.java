@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+@Internal
 public final class Whitespace {
     private Whitespace() {}
 

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
  * The dictionary sense which a Russian translation of the sentence uses. Words are compared by their beginning,
  * without a morphology library: a sense that is missed costs less than a wrong one.
  */
+@Internal
 public final class SenseHint {
     private static final Pattern WORD = Pattern.compile("[а-я]+");
     /**

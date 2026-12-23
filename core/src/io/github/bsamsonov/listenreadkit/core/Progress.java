@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+@Internal
 public interface Progress {
     /** Compressed bytes read on the download thread, with the total from the manifest. */
     void update(long bytes, long total);

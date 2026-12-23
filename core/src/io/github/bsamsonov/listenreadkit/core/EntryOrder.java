@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** The most likely dictionary entry comes first, since the card selects its first sense. */
+@Internal
 public final class EntryOrder {
     private EntryOrder() {}
 

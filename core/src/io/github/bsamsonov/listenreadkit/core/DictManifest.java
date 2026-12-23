@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Internal
 public record DictManifest(List<DictInfo> dictionaries) {
     static final String HEADER = "# reader-companion-dicts 1";
 

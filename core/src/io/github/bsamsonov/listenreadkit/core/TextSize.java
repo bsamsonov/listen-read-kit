@@ -1,6 +1,7 @@
 package io.github.bsamsonov.listenreadkit.core;
 
 /** Text size in sp, retaining fractional values from the old pixel preference. */
+@Internal
 public final class TextSize {
     private TextSize() {}
 

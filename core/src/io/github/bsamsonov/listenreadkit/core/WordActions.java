@@ -2,6 +2,7 @@ package io.github.bsamsonov.listenreadkit.core;
 
 import java.util.function.Function;
 
+@Internal
 public final class WordActions {
     private WordActions() {}
 

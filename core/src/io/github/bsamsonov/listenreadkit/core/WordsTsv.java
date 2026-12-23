@@ -16,6 +16,7 @@ import java.util.List;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Saved words, one line per word and language. Russian rows have seven columns; other languages have an eighth. */
+@Internal
 public final class WordsTsv {
     private static final String HEADER = "word\tipa\ttranslation\texample\tsource\tadded\tstatus";
     private final File file;

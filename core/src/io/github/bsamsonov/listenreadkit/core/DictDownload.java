@@ -6,6 +6,7 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
 
+@Internal
 public final class DictDownload {
     interface Connection {
         HttpURLConnection open(URL url) throws IOException;

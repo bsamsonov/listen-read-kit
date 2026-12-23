@@ -2,6 +2,7 @@ package io.github.bsamsonov.listenreadkit.core;
 
 import java.io.IOException;
 
+@Internal
 public abstract class DictException extends IOException {
     private DictException(String message, Throwable cause) {
         super(message, cause);

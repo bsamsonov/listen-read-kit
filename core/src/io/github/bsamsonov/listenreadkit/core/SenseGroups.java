@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Groups dictionary senses by part of speech for display in the word card. */
+@Internal
 public final class SenseGroups {
     private SenseGroups() {}
 

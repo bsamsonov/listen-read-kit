@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+@Internal
 public record DictInfo(String lang, String name, int version, int rows, long size, long tsvSize,
                 String sha256, String file, String negation, String source, String license) {
     public DictInfo {

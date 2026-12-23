@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+@Internal
 public final class AnkiFormat {
     public static final String SEPARATOR = "\u001f";
 
