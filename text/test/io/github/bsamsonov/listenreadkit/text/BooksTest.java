@@ -171,6 +171,10 @@ final class BooksTest {
                 .getBytes(StandardCharsets.UTF_8), "x.html").lang);
         eq("de", open(("<FictionBook><body><p>" + russian + "</p></body><description><title-info><lang>de</lang>"
                 + "</title-info></description></FictionBook>").getBytes(StandardCharsets.UTF_8), "x.fb2").lang);
+        // Metadata is also found after the body.
+        byte[] late = "<FictionBook><body><p>Text</p></body><description><title-info><book-title>Late</book-title></title-info></description></FictionBook>"
+                .getBytes(StandardCharsets.UTF_8);
+        eq("Late", Books.metadata(new ByteArrayInputStream(late), "x.fb2").title());
     }
 
     private static byte[] epub(String declared, String first, String second) throws IOException {

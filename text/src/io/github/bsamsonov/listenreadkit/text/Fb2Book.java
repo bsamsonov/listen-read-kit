@@ -195,7 +195,7 @@ final class Fb2Book extends Markup.Sink {
 
     @Override
     boolean done() {
-        return meta && !inTitleInfo && (described || inBody);
+        return meta && described;
     }
 
     private void startContainer(int kind) {

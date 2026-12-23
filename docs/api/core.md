@@ -142,7 +142,7 @@ The query can be a word or an expression. It then returns:
 
 1. the entry of the word as written, and entries of its possible base forms (plurals, verb forms,
    comparatives, irregular forms, some British spellings);
-2. if there is nothing, and the query is a single word, the entry of that word with a point added (`etc.`, `viz.`);
+2. if there is nothing, the entry of the query with a point added (`etc.`, `et al.`);
 3. if there is still nothing, and the query is a single word starting with `un`, one entry under that word, made
    from the word without `un`. Its translations get the `negation` prefix and its non-empty glosses get `not: `;
 4. if there is still nothing, looser matches: stems of other parts of speech.

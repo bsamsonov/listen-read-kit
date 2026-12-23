@@ -315,12 +315,15 @@ final class WordDictTest {
     private static void checkPointKeys(Path tsv) throws IOException {
         Files.writeString(tsv, """
                 .	.			точка
+                et al.	et al.	phrase		и другие
                 etc.	etc.	adverb		и так далее
                 no	no	determiner		никакой
                 no.	No.	noun		номер
                 viz.	viz.	adverb		а именно
                 """);
         WordDict dict = new WordDict(tsv.toFile());
+        expect(dict, "et al", "et al.");
+        expect(dict, "et al.", "et al.");
         expect(dict, "etc", "etc.");
         expect(dict, "etc.", "etc.");
         expect(dict, "Viz.", "viz.");
