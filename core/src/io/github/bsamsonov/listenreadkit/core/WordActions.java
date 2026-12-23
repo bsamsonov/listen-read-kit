@@ -9,6 +9,18 @@ public final class WordActions {
         return ankiAvailable && !fileOnly;
     }
 
+    /**
+     * The translation the reader has typed or pasted, as one line without spaces around it; empty if there is none.
+     */
+    public static String ownTranslation(String typed) {
+        return typed == null ? "" : Whitespace.strip(typed.replaceAll("[\\t\\u00a0]|\\R", " "));
+    }
+
+    /** With the field for an own translation open: a phrase needs one, a single word can go to the file without it. */
+    public static boolean canSave(boolean phrase, String ownTranslation) {
+        return !phrase || !ownTranslation.isEmpty();
+    }
+
     /** {@code stopped}: AnkiDroid refused a word (gone, no access, provider error), so the rest was not tried. */
     public record Counts(int added, int duplicates, int skipped, boolean stopped) {}
 

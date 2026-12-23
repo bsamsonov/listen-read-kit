@@ -28,17 +28,23 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -142,6 +148,10 @@ public final class WordCard extends LinearLayout {
     private final ScrollView scroll;
     private final Button add;
     private final Button translateWord;
+    /** The row of the translate buttons. */
+    private final View translationBar;
+    /** For a translation of the reader's own; shown only where the card has none and only after its button. */
+    private final EditText own;
 
     private volatile Words words;
     private TranslationSource.Lookup lookup;
@@ -187,10 +197,15 @@ public final class WordCard extends LinearLayout {
         setBackground(back);
         setElevation(dp(12));
         setClickable(true);   // taps between the rows must not reach the text below
+        setDefaultFocusHighlightEnabled(false);   // focus comes here when the field gives it up
         setVisibility(GONE);
 
         title = text(20);
         addView(title);
+        own = ownField();
+        LayoutParams ownRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ownRow.setMargins(0, dp(4), dp(12), dp(4));
+        addView(own, ownRow);
         senses = new LinearLayout(activity);
         senses.setOrientation(VERTICAL);
         scroll = new ScrollView(activity);
@@ -229,6 +244,7 @@ public final class WordCard extends LinearLayout {
         LayoutParams translationRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
         translationRow.bottomMargin = dp(TRANSLATION_BAR_HEIGHT - 56);
         buttons.addView(translation, translationRow);
+        translationBar = translation;
 
         LinearLayout actions = new LinearLayout(activity);
         add = Ui.bigButton(activity, false);
@@ -248,6 +264,98 @@ public final class WordCard extends LinearLayout {
     /** With a large system font the label becomes smaller; it does not lose its second word. */
     private static void fitOneLine(Button b) {
         b.setAutoSizeTextTypeUniformWithConfiguration(8, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+
+    private EditText ownField() {
+        EditText field = new EditText(activity);
+        field.setVisibility(GONE);
+        field.setTextSize(20);
+        field.setTextColor(activity.getColor(R.color.kit_text));
+        field.setHintTextColor(activity.getColor(R.color.kit_muted));
+        field.setHint(R.string.kit_translation_hint);
+        field.setBackground(Ui.rounded(activity, R.color.kit_selected, 10));
+        field.setPadding(dp(12), dp(8), dp(12), dp(8));
+        field.setMinHeight(dp(56));
+        // One line of text which wraps, with Done on the keyboard
+        field.setInputType(InputType.TYPE_CLASS_TEXT);
+        field.setHorizontallyScrolling(false);
+        field.setMaxLines(3);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setOnEditorActionListener((v, action, event) -> {
+            if (add.isEnabled()) {
+                Ui.buzz(v);
+                add();
+            }
+            return true;
+        });
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) { ownChanged(); }
+        });
+        return field;
+    }
+
+    private boolean typing() { return own.getVisibility() == VISIBLE; }
+
+    /** Empty while the field is closed. */
+    private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
+
+    private void offerOwnTranslation() {
+        Button b = Ui.button(activity, false);
+        Ui.style(b, Ui.SECOND);
+        b.setTextSize(18);
+        b.setText(R.string.kit_own_translation);
+        b.setOnClickListener(v -> { Ui.buzz(v); openOwnTranslation(); });
+        LayoutParams row = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+        row.topMargin = dp(4);
+        senses.addView(b, row);
+    }
+
+    private void openOwnTranslation() {
+        if (words == null) return;
+        senses.removeAllViews();
+        own.setVisibility(VISIBLE);
+        ownChanged();
+        own.requestFocus();
+        own.post(() -> { if (typing()) keyboard().showSoftInput(own, InputMethodManager.SHOW_IMPLICIT); });
+    }
+
+    private void ownChanged() {
+        if (!typing() || words == null) return;
+        String text = ownText();
+        fileOnly = text.isEmpty() && !words.isPhrase();   // an empty phrase saves nowhere: the label stays
+        unknownPhrase = !WordActions.canSave(words.isPhrase(), text);
+        add.setText(saveLabel());
+        add.setEnabled(!unknownPhrase);
+    }
+
+    /** Closes the field and forgets what was typed. */
+    private void dropOwnTranslation() {
+        if (!typing()) return;
+        hideKeyboard();
+        own.setVisibility(GONE);
+        own.setText("");
+        translationBar.setVisibility(VISIBLE);
+    }
+
+    private void hideKeyboard() {
+        keyboard().hideSoftInputFromWindow(getWindowToken(), 0);
+        own.clearFocus();
+    }
+
+    private InputMethodManager keyboard() { return activity.getSystemService(InputMethodManager.class); }
+
+    /**
+     * For the host's layout, before it measures: {@code low} says that little height is left, as with the keyboard
+     * on the screen. While a translation is being typed the card then does without the translate buttons, and true
+     * is returned: the host should give the card the room of everything above it.
+     */
+    public boolean setLowRoom(boolean low) {
+        boolean wanted = low && isOpen() && typing();
+        int visibility = wanted ? GONE : VISIBLE;
+        if (translationBar.getVisibility() != visibility) translationBar.setVisibility(visibility);
+        return wanted;
     }
 
     /** Three buttons share the row: the words need the width more than the padding. */
@@ -291,6 +399,7 @@ public final class WordCard extends LinearLayout {
         if (!isOpen()) return;
         cancelLookup();
         closeTranslation();
+        dropOwnTranslation();
         words = null;
         pendingSupplement = null;
         setVisibility(GONE);
@@ -301,6 +410,7 @@ public final class WordCard extends LinearLayout {
     public void open(Words w, String source) {
         cancelLookup();
         closeTranslation();
+        dropOwnTranslation();
         int mine = ++cardId;
         words = w;
         lang = Dicts.current(activity);
@@ -456,19 +566,22 @@ public final class WordCard extends LinearLayout {
     private void showNotFound(String error) {
         message(error != null ? error : activity.getString(R.string.kit_not_in_dict));
         unknownPhrase = words.isPhrase();
+        TextView hint = null;
         if (error == null) {
             styleTranslate(translateWord, Ui.MAIN);
             if (!unknownPhrase) {
-                TextView hint = text(14);
+                hint = text(14);
                 hint.setText(R.string.kit_select_phrase_hint);
                 hint.setTextColor(activity.getColor(R.color.kit_muted));
-                hint.setPadding(0, dp(4), 0, 0);
-                senses.addView(hint);
+                hint.setPadding(0, dp(8), 0, 0);
             }
         }
         fileOnly = !unknownPhrase;
         add.setText(saveLabel());
         add.setEnabled(!unknownPhrase);
+        senses.removeAllViews();
+        offerOwnTranslation();
+        if (hint != null) senses.addView(hint);
     }
 
     private void lookupMissing(Words w) {
@@ -573,6 +686,7 @@ public final class WordCard extends LinearLayout {
     }
 
     private void showSupplement(TranslationSource.Result result) {
+        dropOwnTranslation();
         senses.removeAllViews();
         rows.clear();
         chosen.clear();
@@ -616,7 +730,7 @@ public final class WordCard extends LinearLayout {
 
     private void add() {
         if (words == null) return;
-        if (entry != null && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
+        if ((entry != null || !ownText().isEmpty()) && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
             asked = true;
             waiting = cardId;
             activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
@@ -647,6 +761,10 @@ public final class WordCard extends LinearLayout {
         int mine = cardId;
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
+        if (typing()) {
+            translations.add(ownText());   // there are no senses to choose where the field is offered
+            hideKeyboard();
+        }
         Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
                 sentence, source, lang);
         Context app = activity.getApplicationContext();

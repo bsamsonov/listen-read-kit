@@ -9,6 +9,8 @@
     <string name="kit_chatgpt_prompt" translatable="false">Explain in %3$s what \"%1$s\" means in this sentence, give its %3$s translation and translate the sentence: %2$s</string>
     <string name="kit_select_phrase_hint">Long-press and drag to select a phrase</string>
     <string name="kit_not_in_dict">Not in the dictionary</string>
+    <string name="kit_own_translation">Own translation</string>
+    <string name="kit_translation_hint">Translation</string>
     <string name="kit_dict_loading">Preparing the dictionary…</string>
     <string name="kit_google_translate">Google Translate</string>
     <string name="kit_adding">Adding…</string>

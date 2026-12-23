@@ -8,6 +8,8 @@
     <string name="kit_ask_chatgpt">ChatGPT</string>
     <string name="kit_select_phrase_hint">Удерживайте слово и ведите пальцем, чтобы выделить фразу</string>
     <string name="kit_not_in_dict">Нет в словаре</string>
+    <string name="kit_own_translation">Свой перевод</string>
+    <string name="kit_translation_hint">Перевод</string>
     <string name="kit_dict_loading">Словарь готовится…</string>
     <string name="kit_google_translate">Google Translate</string>
     <string name="kit_adding">Добавляю…</string>
