@@ -76,17 +76,22 @@ public final class WordDict {
      * A single word with un- which is not in the dictionary is made of the one without it, every translation negated.
      */
     public List<Entry> lookup(String word) throws IOException {
+        return lookup(word, false);
+    }
+
+    /** {@code name}: the word is a name in its text ({@link Words#isName}), so no translation is made up with un-. */
+    public List<Entry> lookup(String word, boolean name) throws IOException {
         String normalized = Lemmatizer.normalize(word);
         List<Entry> entries = candidates(normalized, true);
-        boolean single = normalized.indexOf(' ') < 0;
+        boolean negatable = !name && normalized.indexOf(' ') < 0;
         // Some keys end with a point (etc., et al.), which normalize removes from the query.
         if (entries.isEmpty() && !normalized.isEmpty())
             addEntries(normalized + ".", Kind.EXACT, true, false, entries);
-        if (entries.isEmpty() && single) entries = negated(normalized, true);
+        if (entries.isEmpty() && negatable) entries = negated(normalized, true);
         // WikDict often lacks the verb or the adjective: seated finds only the noun seat, regarded only the noun regard.
         // A stem of another part of speech is still better than nothing, and the word itself is not in the dictionary.
         if (entries.isEmpty()) entries = candidates(normalized, false);
-        if (entries.isEmpty() && single) entries = negated(normalized, false);
+        if (entries.isEmpty() && negatable) entries = negated(normalized, false);
         // Last: an untagged capitalized stem, the only one an acronym plural has (TVs: TV).
         if (entries.isEmpty()) entries = candidates(normalized, null);
         return entries;

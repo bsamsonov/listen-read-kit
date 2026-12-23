@@ -337,7 +337,7 @@ public final class WordCard extends LinearLayout {
                 foundLang = opened.lang();
                 WordDict d = opened.dict();
                 for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
-                for (WordDict.Entry x : d.lookup(w.word())) addNew(found, x);
+                for (WordDict.Entry x : d.lookup(w.word(), w.isName())) addNew(found, x);
                 EntryOrder.sort(w, found);
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "dictionary", e);

@@ -81,6 +81,23 @@ public final class Words {
 
     public String word() { return text.substring(start, end); }
 
+    /**
+     * A capital first letter with a small one after it, not at the start of a sentence or of quoted speech:
+     * a name, most likely.
+     */
+    public boolean isName() {
+        String word = word();
+        if (word.isEmpty() || !Character.isUpperCase(word.codePointAt(0))
+                || word.codePoints().noneMatch(Character::isLowerCase)) return false;
+        if (start > 0) {
+            char before = text.charAt(start - 1);
+            if (before == '“' || before == '‘' || (before == '"' || before == '\'')
+                    && (start == 1 || Character.isWhitespace(text.charAt(start - 2)))) return false;
+        }
+        for (int i = sentence()[0]; i < start; i++) if (Character.isLetterOrDigit(text.charAt(i))) return true;
+        return false;
+    }
+
     /** A word as a revision of the text may spell it: no case, a typographic apostrophe as a straight one. */
     private static String same(String word) { return word.toLowerCase(Locale.ROOT).replace('\u2019', '\''); }
 

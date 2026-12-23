@@ -5,8 +5,27 @@ import java.util.List;
 public final class WordsTest {
     private static int failures;
 
+    private static void names() {
+        check("true", name("We met Unwin.", "Unwin"));
+        check("true", name("It was Unwin’s.", "Unwin"));
+        check("true", name("I saw Mr. Unwin.", "Unwin"));
+        check("false", name("Unhappy, he left.", "Unhappy"));
+        check("false", name("He left. Unhappy, she stayed.", "Unhappy"));
+        check("false", name("He left.\nUnhappy was she", "Unhappy"));
+        check("false", name("He said, “Unhappy people!”", "Unhappy"));
+        check("false", name("He said, \"Unhappy people!\"", "Unhappy"));
+        check("false", name("— Unhappy? she asked.", "Unhappy"));
+        check("false", name("He was UNHAPPY.", "UNHAPPY"));
+        check("false", name("He was unhappy.", "unhappy"));
+    }
+
+    private static String name(String text, String word) {
+        return String.valueOf(Words.next(text, text.indexOf(word)).isName());
+    }
+
     public static void main(String[] args) {
         String s = "He gave up. “Mr. Baker didn’t look well-fed,” she said - again.  ";
+        names();
         check("He", word(s, 0));
         check("He", word(s, 2));                         // right after the word
         check("gave", word(s, 3));

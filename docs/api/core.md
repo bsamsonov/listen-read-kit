@@ -62,6 +62,7 @@ Other values give wrong results or an exception in later calls.
 |---|---|
 | `word()` | The text from `start` to `end` |
 | `isPhrase()` | `true` if the range is longer than the word at `start` |
+| `isName()` | `true` if the range starts with a capital, has a small letter and is not at the start of a sentence or of quoted speech |
 | `sentence()` | A new `int[] {start, end}` of the sentence, without surrounding white space, `end` exclusive |
 | `expressions()` | Dictionary queries around the range, see below. Never `null`. |
 | `in(newer)` | The same word in a changed version of the text, or `null` |
@@ -134,7 +135,12 @@ key, headword, part of speech, gloss, translations. The key is the lower-case he
 apostrophes and composed letters (NFC). Lines must be sorted by the unsigned bytes of the key, because the search is binary.
 The order is not checked: in an unsorted file words are not found.
 
-### `lookup(word)`
+### `lookup(word)` and `lookup(word, name)`
+
+`lookup(word)` is `lookup(word, false)`. Pass `name = true` for a word which is a name in its text, such as
+`words.isName()` of a tapped word: then no translation is made up from an `un-` word (step 3 below), so `Unwin`
+is not "not: win". A word in the dictionary is found as usual. The rule goes by capitals only: an `un-` word of
+a title in title case is taken for a name too.
 
 `lookup` first normalizes the query: composed letters (NFC), lower case, straight apostrophes, outer punctuation removed.
 The query can be a word or an expression. It then returns:

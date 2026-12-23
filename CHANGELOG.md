@@ -5,6 +5,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ## 0.1.3 (unreleased)
 
 - `Books.supported` and `TocTree.Node.parent` are public. `TocTree.Node.hasChildren` can no longer be written.
+- The word card no longer makes up a "not: ..." translation for a name such as `Unwin`: a capitalized word inside
+  a sentence. `WordDict.lookup(word, name)` and `Words.isName` are new.
 
 ## 0.1.2 (2026-12-23)
 

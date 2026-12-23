@@ -85,6 +85,8 @@ final class WordDictTest {
                         List.of("не: встревоженный", "не: беспокоить"));
                 expect(dict, "unflown", "unflown");
                 first(dict, "unflown", "не: летать, лететь");
+                check("a name is not negated", dict.lookup("Unflown", true), List.of());
+                check("a name in the dictionary", dict.lookup("Unhappy", true).get(0).headword, "unhappy");
                 WordDict german = new WordDict(tsv.toFile(), "nicht: ");
                 first(german, "unflown", "nicht: летать, лететь");
                 check("English gloss stays English", german.lookup("unflown").get(0).senses.get(0).gloss, "not: travel through air");
