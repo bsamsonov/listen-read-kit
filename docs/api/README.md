@@ -1,0 +1,37 @@
+# API documentation
+
+Reference for developers who add Listen Read Kit to an app. Start with the [main README](../../README.md):
+it covers the submodule, the build, the dictionary and what a host of the word card must do.
+
+| File | Module | Contents | Android | Depends on |
+|---|---|---|---|---|
+| [core.md](core.md) | `core` | Word and phrase selection, base forms, dictionary, cards, words file, shared settings logic | No | nothing |
+| [text.md](text.md) | `text` | EPUB, FB2, HTML and TXT books and their table of contents | No | `core` |
+| [anki.md](anki.md) | `anki` | Cards in AnkiDroid | Yes | `core` |
+| [ui.md](ui.md) | `ui` | Word card, settings, translation extension, themes | Yes | `core`, `anki` |
+
+## Package names
+
+The package of a module is `io.github.bsamsonov.listenreadkit.<module>`, for example
+`io.github.bsamsonov.listenreadkit.core`.
+
+## What is public API
+
+[Public API and versions](../../README.md#public-api-and-versions) defines it. Some classes are `public` only
+because another module of the kit uses them. They are internal, with no promise of compatibility. These files
+do not document them as API. Before 1.0 a minor version may change the API, a patch version may not.
+
+## How to read the contracts
+
+- **Threads.** Each file says which thread may call a method and on which thread callbacks arrive.
+- **`null` and empty results.** The files say when a method returns `null` or an empty list, and what it throws.
+  Where they say nothing about a `null` argument, do not pass one.
+- **"Currently".** A statement worded this way describes the implementation. No comment in the code promises
+  it, so a later version may behave differently. Check the [changelog](../../CHANGELOG.md) when you update.
+- **Offsets and positions.** Read the description of the method for the unit and the bounds.
+
+## Examples
+
+The examples are compiled against the version of the kit that these files come with. Read the files from the
+tag or commit your submodule is on. Java examples show the interesting lines of a class, so imports and
+surrounding declarations may be left out. The [`example/`](../../example) directory holds a complete small app.

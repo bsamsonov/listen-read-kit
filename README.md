@@ -12,6 +12,8 @@ vocabulary cards and AnkiDroid integration. It is built with JDK 17 and the Andr
 
 Packages are named `io.github.bsamsonov.listenreadkit.<module>`.
 
+The classes and methods of each module are described in the [API documentation](docs/api/README.md).
+
 ## Using the kit
 
 From the application repository root, add the kit as a submodule.

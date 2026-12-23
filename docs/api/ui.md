@@ -1,0 +1,457 @@
+# Module `ui`
+
+The screens and views of the kit: the word card, the settings screen, the language screen, themes and a few view helpers.
+The package is `io.github.bsamsonov.listenreadkit.ui`. The module needs Android (API 29 and later) and depends on `core` and `anki`.
+For the source paths, the resources and the manifest see [Using the kit](../../README.md#using-the-kit) and
+[Connecting the word card](../../README.md#connecting-the-word-card).
+
+## At a glance
+
+| Class | What it is for |
+|---|---|
+| `WordCard`, `WordCard.Config` | The card of a tapped word: senses, translation buttons, saving |
+| `SettingsActivity` | The base of the settings screen of the app |
+| `ThemedActivity` | The base of activities that follow the Day / Night choice |
+| `LanguageActivity` | The ready screen of translation languages and downloads |
+| `TranslationLanguage` | The current language and an offer to download one, for other screens |
+| `TranslationSource` | Your own translations in the card |
+| `TranslationSettings` | Your own controls in the Translation section |
+| `Ui` | Buttons, header, colors of the system bars |
+
+## WordCard
+
+`WordCard` is a vertical `LinearLayout`. The host creates one per reading activity, in code.
+It has two views: the card itself and the public field `buttons`, the bar with the buttons.
+Both are `GONE` until `open`. The card scrolls its senses inside the height it gets, so give it a bounded height,
+for example a weight. `buttons` wants `WRAP_CONTENT`.
+
+### Members
+
+| Member | Behavior |
+|---|---|
+| `WordCard(Activity, Runnable onClosed, Config)` | A card without a translation source |
+| `WordCard(Activity, Runnable onClosed, Config, TranslationSource)` | The source may be `null`. It belongs to this card |
+| `buttons` | Add it to the layout yourself; the card shows and hides it |
+| `open(Words w, String source)` | Shows the card for `w`, replacing the current one. `source` is saved with the word; pass an empty string if there is none |
+| `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
+| `isOpen()` | Whether the card is visible |
+| `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
+| `onStop()` | Calls `onStop()` of the source. Lookups go on |
+| `onDestroy()` | Cancels the lookup and calls `close()` of the source. It does not run `onClosed` |
+| `onRequestPermissionsResult(int)` | Saves the waiting word after the AnkiDroid question. Other request codes are ignored |
+| `prepare(Context)` | Static. Unpacks the dictionary in the background. Pass the application context |
+| `wordsFile(Context)` | Static. The file `words.tsv` in the external files directory |
+| `deckKey(Context)` | Static. The preferences key of the deck for the current translation language |
+| `REQ_ANKI` | The request code of the AnkiDroid permission. Keep it free in the activity |
+| `PREFS`, `PREF_DECK` | The preferences file of the kit and the deck key of Russian. For the current language use `deckKey` |
+| `TRANSLATION_BAR_HEIGHT` | Height in dp of the translation row of `buttons` with the gap under it |
+
+`Words` comes from `core`. Its `start` and `end` are indexes of the Java string (UTF-16 code units), `end` is exclusive.
+The card marks nothing in your text: highlight the word yourself and remove the mark in `onClosed`.
+The sentence saved as the example, and sent to the source, is `Words.sentence()` cut from the same string.
+
+### What the reader sees
+
+1. The card shows a loading message while the dictionary is searched. The save button is disabled.
+2. When entries are found, the first sense of the first entry is chosen. A tap chooses or unchooses a sense.
+   Senses of one headword can be combined; a sense of another headword starts the choice over.
+3. When a word is not found, the translation source is asked, if there is one. While it works, a single word can already be saved
+   to the file without a translation; a selected phrase cannot.
+4. The save button reads "To Anki" or "To file". The saved translation is the chosen senses in the order of tapping, joined with `; `.
+   The saved word is the headword of the chosen senses, or the selected text when there is no entry.
+5. A word is written to `words.tsv` first, then copied to Downloads, then added to AnkiDroid. A word without a translation,
+   or without AnkiDroid or its permission, stays in the file. The result is shown in the title of the card.
+
+The first save with AnkiDroid and no permission asks for it. The card asks once per card object;
+after a refusal words go to the file.
+
+If the dictionary cannot be opened, the card shows the exception message and offers to save the word to the file.
+The source is not asked in this case.
+
+The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app
+or website. The ChatGPT button does not use the source.
+
+### Contracts
+
+- Call all instance methods on the main thread. This includes `open`.
+- `prepare`, `wordsFile` and `deckKey` currently work from any thread. `wordsFile` and `deckKey` may touch the disk.
+- One background thread, shared by all cards of the process, unpacks and searches the dictionary. A second one saves words, in order.
+- A save that has started goes on after the card is closed or destroyed. Only its message is dropped.
+- The card does not keep its state. A recreated activity has a closed card.
+- Saving needs no storage permission. Data files are described in [Data the kit keeps](../../README.md#data-the-kit-keeps).
+
+## WordCard.Config
+
+An immutable set of the values in which apps differ. Create it with `Config.builder()`; `build()` throws `IllegalStateException`
+naming the first value that is not set. Empty strings are not rejected.
+
+| Builder method | Accessor | Meaning |
+|---|---|---|
+| `defaultDeck` | `defaultDeck()` | The Anki deck until the reader names another. Other languages add their name |
+| `modelName` | `modelName()` | The Anki note type. Other languages add their name |
+| `tags` | `tags()` | Anki tags, separated by spaces |
+| `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
+| `closeLabel` | `closeLabel()` | String resource of the close button of the card |
+
+Do not rename `defaultDeck`, `modelName` or `exportName` between versions of your app without need:
+[earlier notes and copies stay behind](../../README.md#data-the-kit-keeps). The example configuration is in
+[ReadingActivity](../../example/src/com/example/reader/ReadingActivity.java).
+
+## TranslationSource
+
+See [Translation extension](../../README.md#translation-extension) for the overview.
+
+| Member | Contract |
+|---|---|
+| `lookup(Request, Consumer<Result>)` | Called after an offline miss. Return `null` if you cannot help, and do not call `done`. Otherwise call it once |
+| `translate(Request, Runnable openExternal, Consumer<Result> supplement, Consumer<String> sentenceHint)` | A translation button. Return `false` to open the external translator, and call nothing |
+| `onStart()`, `onStop()` | Forwarded from the card. Empty by default |
+| `close()` | Drop the UI and the requests of `translate`. Empty by default |
+
+| Type | Components |
+|---|---|
+| `Request` | `text()` the word, phrase or sentence; `sentence()` the whole sentence; `lang()` the code of the translation language, such as `ru` or `de`; `kind()` |
+| `Kind` | `WORD`, `PHRASE`, `SENTENCE` |
+| `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none |
+| `Lookup` | `cancel()` an action, not `null`; `loadingMessage()` shown in the card, may be `null` |
+
+How the card treats your answers:
+
+- A `lookup` answer of `null`, with a `null` entry or with no senses shows "Not in the dictionary".
+- `done` may be called inside `lookup` for a cached answer. The `Lookup` you return then is ignored.
+- `supplement` adds selectable senses above the dictionary entries, or shows them alone if there are none. A later call replaces
+  the earlier one. A `null` or empty result does nothing.
+- `sentenceHint` takes a translation of the whole sentence. The card uses it to choose a dictionary sense. It does so only
+  for Russian, for a single word, after the dictionary has answered, and while the reader has not tapped a sense.
+  The card does not display the text.
+- `openExternal` opens the external translator with the requested text.
+- Answers for a closed or replaced card are ignored.
+
+`close()` is called at every `open`, at `close` and at `onDestroy`, also when nothing is pending. The source must stay usable.
+Automatic lookups are cancelled with `Lookup.cancel()`, which the card calls when the word is saved, too.
+The card has no call that releases a source for good: release its threads in your `onDestroy`.
+
+All calls and callbacks are on the main thread. Do blocking work on your own threads. Exceptions thrown by these methods are not caught.
+
+A source over a slow backend, with a cache and cancellation:
+
+```java
+@Override public Lookup lookup(Request request, Consumer<Result> done) {
+    if (request.kind() == Kind.SENTENCE) return null;
+    Result cached = cache.get(key(request));
+    if (cached != null) {
+        done.accept(cached);
+        return new Lookup(() -> {}, null);
+    }
+    Task task = ask(request, text -> done.accept(result(request, text)));
+    return new Lookup(() -> task.cancelled = true, "Looking it up…");
+}
+```
+
+```java
+@Override public boolean translate(Request request, Runnable openExternal, Consumer<Result> supplement,
+                                   Consumer<String> sentenceHint) {
+    // This backend has the built-in language only; leave the rest to the external translator.
+    if (!request.lang().equals("ru")) return false;
+    Task[] task = new Task[1];
+    task[0] = ask(request, text -> {
+        handled.remove(task[0]);
+        if (text == null) openExternal.run();
+        else if (request.kind() == Kind.SENTENCE) sentenceHint.accept(text);
+        else supplement.accept(result(request, text));
+    });
+    handled.add(task[0]);
+    return true;
+}
+
+/** Cancels the requests of the buttons. The source stays usable for the next card. */
+@Override public void close() {
+    for (Task task : handled) task.cancelled = true;
+    handled.clear();
+}
+```
+
+The helper that leaves the main thread and comes back:
+
+```java
+private Task ask(Request request, Consumer<String> answer) {
+    Task task = new Task();
+    worker.execute(() -> {
+        String found;
+        try {
+            found = backend.translate(request.text(), request.sentence(), request.lang());
+        } catch (RuntimeException e) {
+            found = null;
+        }
+        String text = found;
+        main.post(() -> {
+            if (!task.cancelled) answer.accept(text);
+        });
+    });
+    return task;
+}
+```
+
+Create the entry with `WordDict.translated`, or with `new WordDict.Entry(headword, senses)` for several senses:
+
+```java
+private Result result(Request request, String text) {
+    // translated() gives null for a null or blank text, which the card treats as a failure.
+    WordDict.Entry entry = WordDict.translated(request.text(), text);
+    Result result = new Result(entry, "Glossary");
+    if (entry != null) cache.put(key(request), result);
+    return result;
+}
+```
+
+Connect it, and release it after the card:
+
+```java
+source = new GlossarySource((text, sentence, lang) -> null);
+card = new WordCard(this, () -> {}, HostSettings.CARD, source);
+```
+
+```java
+@Override protected void onDestroy() {
+    card.onDestroy();
+    source.shutdown();
+    super.onDestroy();
+}
+```
+
+The full activity also forwards `onStart`, `onStop`, the permission result and Back, as
+[the example](../../example/src/com/example/reader/ReadingActivity.java) does.
+
+## SettingsActivity
+
+An abstract `ThemedActivity` with a header, a scrolling column and the sections you choose. Declare your subclass in the manifest.
+Do not call `setContentView`; the base class builds the screen in `onCreate`.
+
+### Methods to implement and hooks
+
+| Method | Contract |
+|---|---|
+| `sections()` | The sections to show: `APPEARANCE`, `CUSTOM`, `TRANSLATOR`, `ANKI`. The screen order is fixed, the order of arguments does not matter |
+| `textSizeSp()` | The current reading text size. You store it |
+| `setTextSizeSp(float)` | Store the new size. The buttons step by 1 sp within 8 to 120 |
+| `wordCardConfig()` | The same configuration as your card has |
+| `addCustomSection(LinearLayout)` | Your rows for `CUSTOM`, heading included. Empty by default |
+| `addFooter(LinearLayout)` | Rows after all sections. Empty by default |
+| `translationSettings()` | Controls for the Translation section, or `null` (default) |
+| `sectionHeading(LinearLayout, int title)` | Adds an accessible heading from a string resource |
+| `settingRow(int title, TextView value, Runnable action)` | Returns a clickable two-line row. It does not add the row and does not style `value` |
+
+The hooks run inside `super.onCreate`. Fields that you assign after that call are not set yet.
+
+The sections of the kit:
+
+- **Appearance**: the theme dialog, the text size buttons and a sample sentence.
+- **Translation**: a language row when `assets/dicts.tsv` is packaged, then your controls. Without both, nothing is shown.
+- **Anki**: the deck of the current language, the number of words in `words.tsv` and the transfer of these words to AnkiDroid.
+  The transfer button is hidden without AnkiDroid. Words without a translation are skipped.
+
+### Lifecycle and threads
+
+- All hooks are called on the main thread.
+- `onResume` refreshes the language, your translation controls, the word count and the Anki state. It reads `words.tsv` on the main thread.
+- A transfer runs on a background thread. It survives a rotation through `onRetainNonConfigurationInstance`, so do not override
+  that method. It does not survive the death of the process.
+- If you override `onResume`, `onPause`, `onSaveInstanceState` or `onRequestPermissionsResult`, call `super`.
+- The screen uses the request code `WordCard.REQ_ANKI`. Do not use it for your own requests: its answer can start a transfer.
+
+### Example
+
+The smallest subclass is [in the example](../../example/src/com/example/reader/SettingsActivity.java).
+A custom section and a footer:
+
+```java
+@Override protected void addCustomSection(LinearLayout content) {
+    sectionHeading(content, android.R.string.dialog_alert_title);
+    TextView value = value(this);
+    value.setText(own().getBoolean("auto_next", false) ? "On" : "Off");
+    content.addView(settingRow(android.R.string.untitled, value, () -> {
+        boolean on = !own().getBoolean("auto_next", false);
+        own().edit().putBoolean("auto_next", on).apply();
+        value.setText(on ? "On" : "Off");
+    }));
+}
+```
+
+```java
+@Override protected void addFooter(LinearLayout content) {
+    TextView about = value(this);
+    about.setText("Reader 1.0");
+    content.addView(about);
+}
+
+/** The second line of a row, styled as the rows of the kit are. */
+private static TextView value(Context context) {
+    TextView value = new TextView(context);
+    value.setTextSize(16);
+    value.setTextColor(context.getColor(R.color.kit_muted));
+    return value;
+}
+```
+
+## TranslationSettings
+
+Controls that sit in the Translation section. They are shown only when `sections()` has `TRANSLATOR`.
+All calls are on the main thread.
+
+| Member | Contract |
+|---|---|
+| `create(Activity, SharedPreferences, RowFactory)` | Called once per creation of the screen. The preferences are the file of the kit. Return one view without a section heading, or `null` |
+| `RowFactory.create(int title, TextView value, Runnable action)` | The row of `settingRow` |
+| `refresh(String lang)` | Called when the screen resumes and when the language changes. Not called if `create` returned `null` |
+
+`create` is not followed by `refresh` until the screen resumes, so `refresh` is the place to set the texts.
+Keep your own values in your own preferences.
+
+```java
+@Override protected TranslationSettings translationSettings() {
+    return new TranslationSettings() {
+        private TextView value;
+
+        @Override public View create(Activity activity, SharedPreferences settings, RowFactory rows) {
+            value = value(activity);
+            SharedPreferences own = own();
+            return rows.create(android.R.string.search_go, value, () -> {
+                own.edit().putBoolean("glossary", !own.getBoolean("glossary", true)).apply();
+                refresh(settings.getString("dict_lang", "ru"));
+            });
+        }
+
+        @Override public void refresh(String lang) {
+            boolean on = own().getBoolean("glossary", true);
+            value.setText(!lang.equals("ru") ? "Not available for this language" : on ? "On" : "Off");
+        }
+    };
+}
+```
+
+## ThemedActivity
+
+The base class of activities that follow the Day / Night choice of the settings. Without a choice they follow the system.
+The choice is the key `night` of the preferences of the kit.
+
+| Member | Behavior |
+|---|---|
+| `themeOverrideChanged()` | Protected. `true` when the activity must be recreated to show the current choice. Call it in `onResume`. It can be `true` only on Android 10 and 11 |
+| `chooseTheme(Boolean)` | Protected. `true` night, `false` day, `null` as the system. Stores and applies the choice; on Android 10 and 11 recreates this activity |
+| `themeChoice(Context)` | Protected, static. The choice, or `null`. On Android 12 and later, without a stored value, it may infer the choice from the mode of the app |
+| `chosenNight(Context)` | Protected, static. The choice that the activity applies itself; `null` on Android 12 and later |
+| `isNight(Configuration)` | Public, static. Whether the configuration is in night mode |
+
+The class overrides `attachBaseContext`. If you override it too, call `super`.
+On Android 12 and later the system applies the mode to the whole app.
+
+## Ui
+
+Static helpers with the look of the kit. Use them on the main thread.
+
+| Member | Behavior |
+|---|---|
+| `dp(Context, int)` | Pixels for a dp value, rounded toward zero |
+| `pixelsToSp(Context, float)` | Sp for a pixel value, for example to convert an old stored text size |
+| `button(Context, boolean main)` | A one-line button: filled if `main`, plain text otherwise |
+| `bigButton(Context, boolean main)` | Text of 20 sp: filled if `main`, pale otherwise |
+| `style(Button, int)` | Applies `MAIN`, `SECOND` or `OUTLINE`. It uses the tag of the button to skip a repeated style, so do not set the tag |
+| `BIG` | Height in dp for big buttons. You set it in the layout |
+| `header(Context, int title, Runnable close)` | A bar with a Back button and a title from a string resource |
+| `systemBars(Window)` | Colors the status and navigation bars. Call it after `setContentView` |
+| `rounded(Context, int color, int radiusDp)` | A rounded shape. `color` is a color resource id |
+| `scrollbar(View, int textColor)` | A thin scroll thumb. `textColor` is a color value, not a resource id |
+| `withIcon(Context, int icon, String text)` | The text with a 24 dp drawable before it, tinted with `kit_on_accent`, for a filled button |
+| `buzz(View)` | Haptic feedback of a long press |
+
+## LanguageActivity and TranslationLanguage
+
+`LanguageActivity` lists Russian and the languages of the packaged catalog. The reader chooses a language, downloads, updates, cancels
+or deletes a dictionary there. Declare it in the manifest; you do not subclass it. It finishes at once if there is no catalog.
+
+- A dictionary can be chosen only after it is downloaded. Russian is built in.
+- One download runs at a time. It belongs to the process: leaving the screen or rotating does not stop it.
+- A first download chooses the language when it ends. An update does not change the choice.
+- Deleting the dictionary in use switches to Russian.
+- While the chosen language has no dictionary, for example after settings are restored on a new phone, the kit uses Russian.
+
+For the catalog, the permission and the addresses see [Translation languages](../../README.md#translation-languages).
+
+`TranslationLanguage` is for your own screens. Its methods read assets, preferences and files; call them on the main thread.
+
+| Method | Result |
+|---|---|
+| `canChoose(Context)` | `false` in an app without the catalog |
+| `name(Context)` | The name of the language in use, written in that language |
+| `offer(Context)` | The name of the language of the phone whose dictionary could be downloaded. `null` without a catalog, after the reader has chosen any language, when the first supported language of the phone is Russian, when none is supported, or when the catalog cannot be read |
+| `screen(Context)` | An `Intent` for `LanguageActivity` |
+
+`offer` keeps returning the name until a language is chosen. Remember that you have asked:
+
+```java
+private void offerLanguage() {
+    String name = TranslationLanguage.offer(this);
+    if (name == null || getPreferences(MODE_PRIVATE).getBoolean("offered", false)) return;
+    getPreferences(MODE_PRIVATE).edit().putBoolean("offered", true).apply();
+    new AlertDialog.Builder(this)
+            .setMessage("Download the dictionary for " + name + "?")
+            .setPositiveButton(android.R.string.ok, (d, w) -> startActivity(TranslationLanguage.screen(this)))
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+}
+```
+
+`LibraryActivity`, around it, is a `ThemedActivity` that builds its screen with `Ui`:
+
+```java
+@Override protected void onCreate(Bundle saved) {
+    super.onCreate(saved);
+    requestWindowFeature(Window.FEATURE_NO_TITLE);
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setFitsSystemWindows(true);
+    root.setBackgroundColor(getColor(R.color.kit_background));
+    root.addView(Ui.header(this, android.R.string.untitled, this::finish),
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    language = Ui.bigButton(this, false);
+    language.setOnClickListener(v -> startActivity(TranslationLanguage.screen(this)));
+    root.addView(language, ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, Ui.BIG));
+    setContentView(root);
+    Ui.systemBars(getWindow());
+    offerLanguage();
+}
+```
+
+## Resources
+
+All names start with `kit_`. Your code reaches them through `io.github.bsamsonov.listenreadkit.ui.R`.
+
+| Color | Used for |
+|---|---|
+| `kit_background` | Screens and system bars |
+| `kit_surface` | The card and the header |
+| `kit_text` | Main text |
+| `kit_muted` | Secondary text, disabled buttons |
+| `kit_accent` | Headwords, headings, buttons |
+| `kit_on_accent` | Text on a filled button |
+| `kit_selected` | Chosen sense, pale buttons, ripple |
+
+Each color has a day value and a night value. The strings are in English and Russian; their names are in
+[strings.xml](../../ui/res/values/strings.xml). You may use them in your screens, for example `kit_back`.
+
+### Overriding
+
+A second definition of a `kit_` resource passed to `aapt2 link` as an ordinary input fails with "conflicting value".
+Pass your compiled resources as an overlay with `-R` to replace a value:
+
+```sh
+aapt2 link ... kit-res.zip -R app-res.zip --auto-add-overlay
+```
+
+An override replaces one configuration. If you change a color, define it in `values` and in `values-night`;
+if you change a string, define it in `values` and in `values-ru`. Keep the format arguments of a string, such as `%1$s`.
+
+## Internal classes
+
+The other classes of this module, `Dicts`, `Compat` and `FitButton`, are not public. The public classes that are internal
+belong to `core`; see [Public API and versions](../../README.md#public-api-and-versions).

@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## Unreleased
+
+- `docs/api/`: the classes and methods of each module, their contracts and examples.
+
 ## 0.1.0 (2026-12-23)
 
 The first public version.
