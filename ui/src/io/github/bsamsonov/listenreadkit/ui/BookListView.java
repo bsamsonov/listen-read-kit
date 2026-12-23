@@ -142,7 +142,7 @@ public final class BookListView extends LinearLayout {
         showSort();
     }
 
-    /** The order in effect is shown after the folder, the note under them; either may be empty. */
+    /** The order in effect is shown after the folder, or alone without it; the note goes under them. Either may be empty. */
     public void setFolder(String text, String note) {
         folderText = text;
         folderNote = note;
@@ -194,7 +194,7 @@ public final class BookListView extends LinearLayout {
             String description = getContext().getString(R.string.kit_sort, order);
             sortButton.setContentDescription(description);
             sortButton.setTooltipText(description);
-            if (!text.isEmpty()) text += " · " + order;
+            text = text.isEmpty() ? description : text + " · " + order;
         }
         folder.setText(text.isEmpty() || folderNote.isEmpty() ? text + folderNote : text + "\n" + folderNote);
     }
