@@ -16,6 +16,15 @@ public final class WordsTest {
         check("null", word(s, s.indexOf(" - ") + 2));    // a dash is not a word
         check("null", word(s, s.length()));
         check("null", word("", 0));
+        // Letters with their accents apart
+        String apart = "a nai\u0308ve cafe\u0301’s e\u0301-mail \u0301 -\u0301b";
+        for (int at = 2; at <= 8; at++) check("nai\u0308ve", word(apart, at));
+        check("cafe\u0301’s", word(apart, apart.indexOf("caf")));
+        check("cafe\u0301’s", heard(apart, apart.indexOf("’s") + 1));
+        check("e\u0301-mail", word(apart, apart.indexOf("mail")));
+        check("mail", heard(apart, apart.indexOf("mail")));
+        check("null", word(apart, apart.indexOf(" \u0301 ") + 2));   // a mark alone
+        check("b", word(apart, apart.length()));
 
         check("gave", heard(s, 3));                      // the start of a word
         check("gave", heard(s, 5));                      // inside it: the whole word

@@ -27,7 +27,8 @@ public final class TocTree {
             while (parent != null && parent.entry.level >= entry.level) parent = parent.parent;
             Node node = new Node(entry, parent);
             if (parent != null) parent.hasChildren = true;
-            if (entry.block <= currentBlock) active = node;
+            // The contents need not follow the order of the text
+            if (entry.block <= currentBlock && (active == null || entry.block >= active.entry.block)) active = node;
             nodes.add(node);
             previous = node;
         }

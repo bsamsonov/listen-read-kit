@@ -19,6 +19,7 @@ final class TocTreeTest {
     public static void main(String[] args) {
         branches();
         currentPath();
+        otherOrder();
         oneBasedLevels();
         emptyAndSingle();
         System.out.println("TocTreeTest: ok");
@@ -50,6 +51,16 @@ final class TocTreeTest {
         eq(List.of("Part", "Chapter", "Section", "Topic", "Detail", "Another chapter", "Another part", "Preface"), titles(tree));
         eq(false, tree.visible().get(4).expanded);
         eq("Preface", new TocTree(CHAPTERS, 100).current.entry.title);
+    }
+
+    /** The contents of an EPUB may list the appendix before the chapters. */
+    private static void otherOrder() {
+        List<TocEntry> entries = List.of(new TocEntry("Two", 1, 50), new TocEntry("Scene", 2, 60), new TocEntry("One", 1, 10),
+                new TocEntry("Appendix", 1, 90), new TocEntry("Notes", 1, 5));
+        eq("Scene", new TocTree(entries, 70).current.entry.title);
+        eq("One", new TocTree(entries, 49).current.entry.title);
+        eq("Notes", new TocTree(entries, 9).current.entry.title);
+        eq(null, new TocTree(entries, 4).current);
     }
 
     private static void oneBasedLevels() {

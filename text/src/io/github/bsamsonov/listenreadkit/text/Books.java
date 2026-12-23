@@ -3,6 +3,7 @@ package io.github.bsamsonov.listenreadkit.text;
 import io.github.bsamsonov.listenreadkit.core.Whitespace;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -10,6 +11,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +38,10 @@ public final class Books {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML = Pattern.compile(TAG_PREFIX + "html(?=[\\s/>])",
             Pattern.CASE_INSENSITIVE);
+    /** HTML 5 lets a document leave out the html tag, but not this. */
+    private static final Pattern HTML_DOCTYPE = Pattern.compile("^\\s*(?:<!--.*?-->\\s*)*<!DOCTYPE\\s+html\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern TAG = Pattern.compile("</?[a-zA-Z][^<>]*>");
     private static final Pattern XML_ENCODING = Pattern.compile(
             "<\\?xml\\s+[^?>]*?\\bencoding\\s*=\\s*['\"]?([\\w.:-]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML_ENCODING = Pattern.compile(
@@ -93,9 +101,11 @@ public final class Books {
                 Files.deleteIfExists(temp.toPath());
             }
         }
-        return switch (plainFormat(prefix)) {
+        Format format = plainFormat(prefix, fileName);
+        if (format == Format.TXT && binary(prefix)) throw new IOException("Not a book in a supported format");
+        return switch (format) {
             case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta);
-            case HTML -> HtmlBook.read(reader(buffered, prefix, true), meta);
+            case HTML -> HtmlBook.read(htmlReader(buffered, prefix), meta);
             default -> TxtBook.read(buffered, fileName, meta);
         };
     }
@@ -118,7 +128,7 @@ public final class Books {
     static Format format(File file) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
             byte[] prefix = readPrefix(in, PREFIX_SIZE);
-            if (!isZip(prefix)) return plainFormat(prefix);
+            if (!isZip(prefix)) return plainFormat(prefix, file.getName());
         }
         try (ZipFile zip = openZip(file)) {
             return zipFormat(zip);
@@ -155,12 +165,23 @@ public final class Books {
                 && ((prefix[2] == 3 && prefix[3] == 4) || (prefix[2] == 5 && prefix[3] == 6));
     }
 
-    private static Format plainFormat(byte[] prefix) {
+    private static Format plainFormat(byte[] prefix, String fileName) {
         Encoding encoding = unicodePrefix(prefix);
         String start = new String(prefix, encoding.bom, prefix.length - encoding.bom, encoding.charset);
         if (FB2.matcher(start).find()) return Format.FB2;
-        if (HTML.matcher(start).find()) return Format.HTML;
+        if (HTML.matcher(start).find() || HTML_DOCTYPE.matcher(start).find()) return Format.HTML;
+        String name = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
+        if ((name.endsWith(".htm") || name.endsWith(".html")) && TAG.matcher(start).find()) return Format.HTML;
         return Format.TXT;
+    }
+
+    /** A PDF file, or many zero bytes without the mark of UTF-16 or UTF-32; a stray one does not make a text unreadable. */
+    private static boolean binary(byte[] prefix) {
+        if (starts(prefix, '%', 'P', 'D', 'F', '-')) return true;
+        if (unicodePrefix(prefix).bom > 0) return false;
+        int zeros = 0;
+        for (byte b : prefix) if (b == 0) zeros++;
+        return zeros * 100 > prefix.length;
     }
 
     static Reader reader(InputStream in, boolean html) throws IOException {
@@ -174,16 +195,50 @@ public final class Books {
         if (encoding.bom > 0) {
             new DataInputStream(in).readFully(new byte[encoding.bom]);
         } else if (charset.equals(StandardCharsets.UTF_8)) {
-            String start = COMMENT.matcher(new String(prefix, StandardCharsets.ISO_8859_1)).replaceAll(" ");
-            Matcher declaration = XML_ENCODING.matcher(start);
-            if (declaration.find()) {
-                charset = charset(declaration.group(1));
-            } else if (html) {
-                Matcher meta = HTML_ENCODING.matcher(start);
-                if (meta.find()) charset = charset(meta.group(1));
-            }
+            String declared = declaredEncoding(prefix, html);
+            if (declared != null) charset = charset(declared);
         }
         return new InputStreamReader(in, charset);
+    }
+
+    /** A page saved from an old site may not name its encoding. */
+    private static Reader htmlReader(InputStream in, byte[] prefix) throws IOException {
+        Encoding encoding = unicodePrefix(prefix);
+        if (encoding.bom > 0 || !encoding.charset.equals(StandardCharsets.UTF_8) || declaredEncoding(prefix, true) != null)
+            return reader(in, prefix, true);
+        return new StringReader(decode(readAll(in), 0));
+    }
+
+    /** null if the document names none. */
+    private static String declaredEncoding(byte[] prefix, boolean html) {
+        String start = COMMENT.matcher(new String(prefix, StandardCharsets.ISO_8859_1)).replaceAll(" ");
+        Matcher declaration = XML_ENCODING.matcher(start);
+        if (declaration.find()) return declaration.group(1);
+        Matcher meta = HTML_ENCODING.matcher(start);
+        return html && meta.find() ? meta.group(1) : null;
+    }
+
+    static byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = in.read(buffer)) != -1) bytes.write(buffer, 0, count);
+        return bytes.toByteArray();
+    }
+
+    /** Text which does not name its encoding: UTF-8, also with a few broken characters, else windows-1251. */
+    static String decode(byte[] bytes, int from) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, from, bytes.length - from)).toString();
+        } catch (CharacterCodingException invalidUtf8) {
+            String text = new String(bytes, from, bytes.length - from, StandardCharsets.UTF_8);
+            int broken = 0, good = 0;
+            for (int i = 0; i < text.length(); i++) {
+                if (text.charAt(i) == '\ufffd') broken++;
+                else if (text.charAt(i) > 127) good++;
+            }
+            return good > broken ? text : new String(bytes, from, bytes.length - from, Charset.forName("windows-1251"));
+        }
     }
 
     private static Charset charset(String name) throws IOException {

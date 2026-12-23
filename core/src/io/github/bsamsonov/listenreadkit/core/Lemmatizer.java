@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -398,7 +399,8 @@ final class Lemmatizer {
 
     static String normalize(String word) {
         if (word == null) return "";
-        String text = word.toLowerCase(Locale.ROOT).replace('‘', '\'').replace('’', '\'')
+        // The dictionary has composed letters; a book may have a letter and its accent apart
+        String text = Normalizer.normalize(word, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replace('‘', '\'').replace('’', '\'')
                 .replace('ʼ', '\'').replace('＇', '\'');
         int start = 0;
         int end = text.length();
@@ -411,13 +413,16 @@ final class Lemmatizer {
         }
         while (end > start) {
             int c = text.codePointBefore(end);
-            int type = Character.getType(c);
-            if (Character.isLetterOrDigit(c) || type == Character.NON_SPACING_MARK
-                    || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK) break;
+            if (Character.isLetterOrDigit(c) || isMark(c)) break;
             if (c == '\'' && !quoted && end > start + 1 && text.charAt(end - 2) == 's') break;
             end -= Character.charCount(c);
         }
         return text.substring(start, end);
+    }
+
+    static boolean isMark(int c) {
+        int type = Character.getType(c);
+        return type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK;
     }
 
     static Set<String> inflections(String word) {

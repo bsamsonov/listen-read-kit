@@ -32,17 +32,16 @@ All offsets are UTF-16 indexes, as in `String.substring`.
 
 ### What a word is
 
-A word is a run of letters and digits. An apostrophe (`'` or `’`) or a hyphen-minus (`-`) is part of it only
+A word is a run of letters and digits with their combining marks. An apostrophe (`'` or `’`) or a hyphen-minus (`-`) is part of it only
 between two letters or digits. So `dogs'` gives `dogs`.
 
 Every other character ends a word. Currently this includes:
 
 - other apostrophes such as `‘` or the full-width `＇`, and other hyphens such as U+2010;
 - the soft hyphen;
-- combining accents, so decomposed (NFD) text is split at each accent;
 - letters outside the Basic Multilingual Plane.
 
-Normalize your own text first (NFC, soft hyphens removed) if it may contain these.
+Remove soft hyphens from your own text first if it may contain them.
 
 ### Getting a range
 
@@ -137,7 +136,7 @@ The order is not checked: in an unsorted file words are not found.
 
 ### `lookup(word)`
 
-`lookup` first normalizes the query: lower case, straight apostrophes, outer punctuation removed.
+`lookup` first normalizes the query: composed letters (NFC), lower case, straight apostrophes, outer punctuation removed.
 The query can be a word or an expression. It then returns:
 
 1. the entry of the word as written, and entries of its possible base forms (plurals, verb forms,

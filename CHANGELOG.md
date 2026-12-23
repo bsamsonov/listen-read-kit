@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.1.2 (unreleased)
+
+- HTML without an `<html>` tag is read as HTML when it starts with `<!DOCTYPE html>` or is named `.htm` or `.html`.
+- An HTML book in windows-1251 which does not name its encoding is read correctly.
+- A few broken characters no longer turn a whole UTF-8 text into windows-1251.
+- `Books.open` and `Books.metadata` throw `IOException` for a PDF or another binary file instead of showing it as text.
+- `TocTree.current` is right when the contents are not in the order of the text.
+- A letter with a separate combining accent no longer splits a word, and the dictionary finds such a word.
+
 ## 0.1.1 (2026-12-23)
 
 - `docs/api/`: the classes and methods of each module, their contracts and examples.

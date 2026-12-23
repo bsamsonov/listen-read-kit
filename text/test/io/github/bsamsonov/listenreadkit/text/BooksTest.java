@@ -51,6 +51,8 @@ final class BooksTest {
             fb2();
             txt();
             markedTxt();
+            binary();
+            loneHtml();
             language();
             html();
             System.out.println("BooksTest: ok");
@@ -143,9 +145,54 @@ final class BooksTest {
             Book cut = open(Arrays.copyOf(bytes, bytes.length - 1), "cut.txt");
             eq("Первая строка", texts(cut).get(0));
         }
-        // Without a mark nothing changes, even when the bytes look like UTF-16.
-        Book unmarked = open("<\0a\0".getBytes(StandardCharsets.US_ASCII), "x.txt");
-        eq(List.of("<\0a\0"), texts(unmarked));
+        // Some broken characters do not make a UTF-8 text a windows-1251 one.
+        byte[] broken = "Первая “строка” ?".getBytes(StandardCharsets.UTF_8);
+        broken[broken.length - 1] = (byte) 0x93;
+        eq(List.of("Первая “строка” \ufffd"), texts(open(broken, "x.txt")));
+    }
+
+    private static void binary() throws IOException {
+        for (byte[] bytes : List.of("<\0a\0".getBytes(StandardCharsets.US_ASCII), "Text".getBytes(StandardCharsets.UTF_16LE),
+                "%PDF-1.7\n1 0 obj".getBytes(StandardCharsets.US_ASCII), new byte[5000])) {
+            for (boolean meta : new boolean[]{false, true}) {
+                try {
+                    if (meta) Books.metadata(new ByteArrayInputStream(bytes), "x.txt");
+                    else open(bytes, "x.txt");
+                } catch (IOException expected) {
+                    continue;
+                }
+                throw new AssertionError("A binary file is read as a book");
+            }
+        }
+        // One stray zero in a long text
+        String stray = "word ".repeat(100) + "\0";
+        eq(List.of(stray), texts(open(stray.getBytes(StandardCharsets.US_ASCII), "x.txt")));
+        eq(List.of("About %PDF-1.7"), texts(open("About %PDF-1.7".getBytes(StandardCharsets.US_ASCII), "x.txt")));
+        eq(List.of(), texts(open(new byte[0], "x.txt")));
+    }
+
+    private static void loneHtml() throws IOException {
+        // The html tag may be left out
+        String body = "<title>T</title><body><h1>One</h1><p>Text <i>and</i> more";
+        for (String start : List.of("<!DOCTYPE html>", "\n<!-- saved -->\n<!doctype HTML>\n")) {
+            Book book = open((start + body).getBytes(StandardCharsets.UTF_8), "x.txt");
+            eq("T", book.title);
+            eq(List.of("One", "Text and more"), texts(book));
+        }
+        eq(List.of("One", "Text and more"), texts(open(body.getBytes(StandardCharsets.UTF_8), "x.HTM")));
+        eq(List.of("a < b", "c > d"), texts(open("a < b\nc > d".getBytes(StandardCharsets.UTF_8), "x.html")));
+        eq(List.of("Begin with <!DOCTYPE html>."), texts(open("Begin with <!DOCTYPE html>.".getBytes(StandardCharsets.UTF_8), "x.txt")));
+
+        // No encoding is named
+        String russian = "<html><title>Тест</title><p>Да, “нет”";
+        for (String charset : List.of("windows-1251", "UTF-8")) {
+            byte[] bytes = russian.getBytes(Charset.forName(charset));
+            Book book = open(bytes, "x.html");
+            eq("Тест", book.title);
+            eq("ru", book.lang);
+            eq(List.of("Да, “нет”"), texts(book));
+            meta(book, Books.metadata(new ByteArrayInputStream(bytes), "x.html"));
+        }
     }
 
     private static void language() throws IOException {

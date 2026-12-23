@@ -68,6 +68,7 @@ final class WordDictTest {
                 expect(dict, "ｚ", "ｚ");
                 expect(dict, "«CAFÉ,»", "café");
                 check("UTF-8 translation", dict.lookup("café").get(0).senses.get(0).translations, "кафе");
+                expect(dict, "Cafe\u0301", "café");
                 expect(dict, "aardvark");
                 expect(dict, "0");
                 expect(dict, "𐐩");

@@ -26,7 +26,7 @@ The `text` module turns an EPUB, FB2, HTML or plain text book into a list of tex
 
 None of them returns `null`.
 
-`fileName` does not select the format. It is used only for the title of a TXT book. The title is the name after the last `/` or `\`, without the extension. A `null` name is accepted and gives an empty TXT title. `open(File)` uses the name of the file.
+The format is taken from the content; `fileName` only helps to tell HTML without an `<html>` tag from plain text. It is also the title of a TXT book. The title is the name after the last `/` or `\`, without the extension. A `null` name is accepted and gives an empty TXT title. `open(File)` uses the name of the file.
 
 `Books.Metadata` is a record with `String title()` and `String author()`. Both are non-null and may be empty. Several authors are joined by `", "`. `metadata` does not build blocks. It stops early when the format allows it, but it may read the whole book, for example to look for the authors.
 
@@ -46,9 +46,10 @@ None of them returns `null`.
 - a ZIP archive is damaged;
 - a ZIP archive is not an EPUB and has no `.fb2` entry;
 - an EPUB has no package document or no root file, or the container points to a missing entry;
-- a document declares an encoding that Java does not support.
+- a document declares an encoding that Java does not support;
+- the file is a PDF, or a binary file with many zero bytes at its start.
 
-Damaged markup is not an error. The parser recovers and returns what it could read, which may be an empty block list. A file of an unknown type is read as plain text, so a PDF or another binary file opens without an exception and gives unreadable blocks. Check the file type yourself before you open it. A `null` file or stream is a programming error (`NullPointerException`). A very large book may end in `OutOfMemoryError`.
+Damaged markup is not an error. The parser recovers and returns what it could read, which may be an empty block list. A file of another unknown type is read as plain text and may give unreadable blocks. A `null` file or stream is a programming error (`NullPointerException`). A very large book may end in `OutOfMemoryError`.
 
 ## Supported formats
 
@@ -59,10 +60,12 @@ The format is detected from the content: the ZIP signature, or the first 4096 by
 | ZIP with `META-INF/container.xml`, or with a `mimetype` entry `application/epub+zip` | EPUB |
 | Any other ZIP | The first entry whose name ends in `.fb2` |
 | A `FictionBook` tag in the first 4096 bytes | FB2 |
-| An `html` tag in the first 4096 bytes | HTML |
+| An `html` tag in the first 4096 bytes, or `<!DOCTYPE html>` at the start | HTML |
+| Any tag in the first 4096 bytes of a file named `.htm` or `.html` | HTML |
+| A PDF signature, or many zero bytes without a byte order mark | `IOException` |
 | Everything else | Plain text |
 
-An HTML file without an `<html>` tag is therefore shown as plain text, with its markup. The extensions that match these formats are `.fb2`, `.zip` (for `.fb2.zip`), `.epub`, `.htm`, `.html` and `.txt`; use them to filter a file list.
+The extensions that match these formats are `.fb2`, `.zip` (for `.fb2.zip`), `.epub`, `.htm`, `.html` and `.txt`; use them to filter a file list.
 
 What each format gives:
 
@@ -83,11 +86,11 @@ A title is empty when the book has none. There is no fallback to the file name, 
 
 | Format | How the encoding is chosen |
 |---|---|
-| FB2, HTML, XML documents of an EPUB | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-16 recognised by its `<`; else the encoding of the XML declaration; else, for HTML, `<meta charset=...>`; else UTF-8 |
-| TXT | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-8. A file without a UTF-16 or UTF-32 mark which is not valid UTF-8 is read as windows-1251 |
+| FB2, HTML, XML documents of an EPUB | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-16 recognised by its `<`; else the encoding of the XML declaration; else, for HTML, `<meta charset=...>`; else UTF-8. An HTML book, but not a document of an EPUB, falls back to windows-1251 as TXT does |
+| TXT | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-8. A file without a UTF-16 or UTF-32 mark is read as windows-1251 when, taken for UTF-8, it has at least as many broken characters as good ones outside ASCII |
 | Names inside a ZIP | UTF-8, else CP866 |
 
-UTF-16 and UTF-32 plain text without a byte order mark is not supported. HTML and FB2 in a legacy encoding that do not declare it are decoded as UTF-8, and the letters are lost.
+UTF-16 and UTF-32 plain text without a byte order mark is not supported. FB2 in a legacy encoding that does not declare it is decoded as UTF-8, and the letters are lost.
 
 ## Size limits
 
@@ -149,7 +152,7 @@ In an EPUB the entry comes from the book's own contents. The block it points to 
 | Member | Meaning |
 |---|---|
 | `TocTree(List<TocEntry> entries, int currentBlock)` | Builds the tree. An entry is a child of the nearest earlier entry with a smaller level |
-| `current` | The last entry in list order with `block <= currentBlock`; `null` if there is none |
+| `current` | The entry with the greatest `block <= currentBlock`, the last of several; `null` if there is none |
 | `visible()` | A new list of the nodes to show, in order; empty for an empty table |
 | `toggle(node)` | Opens or closes a node that has children; does nothing for a leaf |
 
@@ -159,7 +162,7 @@ In an EPUB the entry comes from the book's own contents. The block it points to 
 | `depth` | 0 for a root; use it for indentation |
 | `hasChildren`, `expanded` | State of the node. They are writable fields; change `expanded` through `toggle` |
 
-At the start, the roots and the path to `current`, including `current` itself, are expanded. `current` is fixed at construction: build a new tree when the reading position moves. `current` assumes that the entries are sorted by `block`. An EPUB may list them in another order. `TocTree` is not thread-safe; use it from one thread.
+At the start, the roots and the path to `current`, including `current` itself, are expanded. `current` is fixed at construction: build a new tree when the reading position moves. The entries need not be sorted by `block`: an EPUB may list them in another order. `TocTree` is not thread-safe; use it from one thread.
 
 ## `Markup.isSpace`
 

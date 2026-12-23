@@ -169,12 +169,18 @@ public final class Words {
         return out;
     }
 
-    /** Letters and digits; an apostrophe or a hyphen only between them. */
+    /** Letters and digits with their combining marks; an apostrophe or a hyphen only between them. */
     private static boolean inWord(String s, int i) {
         if (i < 0 || i >= s.length()) return false;
         char c = s.charAt(i);
-        if (Character.isLetterOrDigit(c)) return true;
+        if (letter(s, i)) return true;
         return (c == '\'' || c == '’' || c == '-') && i > 0 && i + 1 < s.length()
-                && Character.isLetterOrDigit(s.charAt(i - 1)) && Character.isLetterOrDigit(s.charAt(i + 1));
+                && letter(s, i - 1) && letter(s, i + 1);
+    }
+
+    /** A mark belongs to the letter before it: the accent of a decomposed letter. */
+    private static boolean letter(String s, int i) {
+        while (i > 0 && Lemmatizer.isMark(s.charAt(i))) i--;
+        return Character.isLetterOrDigit(s.charAt(i));
     }
 }
