@@ -20,7 +20,7 @@ The first build downloads the dictionary, 20 MB. Tap a word: the card shows its 
 ```sh
 mkdir my-reader && cd my-reader && git init
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.2.1       # the latest version in the changelog
+git -C kit checkout <tag>        # the latest version in the changelog; 0.2.1 does not have this script yet
 cp -r kit/example app
 KIT=../kit OUT=build bash app/build.sh
 ```

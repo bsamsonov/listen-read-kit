@@ -14,8 +14,9 @@ public abstract class Page<T extends Comparable<T>> implements Runnable {
     protected abstract <E extends Exception> List<? super T> read(int[] from, String... more) throws E;
     @Deprecated public void old() {}
     void secret() {}
-    public record Line(int number, String text) { public Line { } public String shown() { return text; } }
-    public enum Kind { B, A }
+    public record Line(int number, String text) { public Line { } public String shown() { return text; }
+        public boolean equals(Line other) { return true; } public String toString() { return text; } }
+    public enum Kind { B, A; public static Kind valueOf(int i) { return A; } }
     @Internal public static class Inner {}
 }
 """
@@ -30,8 +31,10 @@ public abstract class kit.Page<T extends Comparable<T>> implements Runnable
 public enum kit.Page.Kind
     B
     A
+    public static kit.Page.Kind valueOf(int)
 
 public record kit.Page.Line(int number, String text)
+    public boolean equals(kit.Page.Line)
     public String shown()
 """
 

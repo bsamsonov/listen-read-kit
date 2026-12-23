@@ -147,12 +147,13 @@ public final class ApiSnapshot extends AbstractProcessor {
         return method.getKind() == ElementKind.CONSTRUCTOR
                 ? types(method.getParameters()).toString().equals(types(components).toString())
                 : components.stream().anyMatch(c -> method.equals(c.getAccessor()))
-                || Set.of("toString", "hashCode", "equals").contains(name);
+                || (name.equals("toString") || name.equals("hashCode")) && method.getParameters().isEmpty()
+                || name.equals("equals") && types(method.getParameters()).toString().equals("[java.lang.Object]");
     }
 
     private static boolean isOfEnum(ExecutableElement method) {
         return method.getSimpleName().contentEquals("values") && method.getParameters().isEmpty()
-                || method.getSimpleName().contentEquals("valueOf") && method.getParameters().size() == 1;
+                || method.getSimpleName().contentEquals("valueOf") && types(method.getParameters()).toString().equals("[java.lang.String]");
     }
 
     /** A protected member of a final class is out of reach of everybody. */

@@ -10,7 +10,7 @@ KIT="${KIT:-..}"
 ASSETS="${ASSETS:-$KIT/assets}"
 OUT="${OUT:-$KIT/build/example}"
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
-BT="$SDK/build-tools/35.0.0"
+BT="$SDK/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 PLATFORM="$SDK/platforms/android-35/android.jar"
 
 if [ ! -f "$ASSETS/dict.tsv" ]; then

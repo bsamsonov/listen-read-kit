@@ -35,6 +35,16 @@ class DocsTest(unittest.TestCase):
                          check_docs.undescribed(SIGNATURES, lambda module: {'Card', 'word'}))
 
 
+    def test_a_record_is_described_with_its_components(self):
+        record = ('public record io.github.bsamsonov.listenreadkit.ui.Source.Result('
+                  'io.github.bsamsonov.listenreadkit.core.WordDict.Entry entry, java.util.Map<String, String> notes)\n')
+        self.assertEqual(['ui.md: Source.Result', 'ui.md: Source.Result.entry', 'ui.md: Source.Result.notes'],
+                         [p.replace('Source.Result.Result', 'Source.Result') for p in check_docs.undescribed(record, lambda module: set())])
+
+    def test_a_member_of_another_type_is_not_enough(self):
+        self.assertEqual(['Card.open'], check_docs.lost_members('`Card.open()` `Card.text(1)` `Book.open`', SIGNATURES))
+
+
 class InternalTest(unittest.TestCase):
     CLASSES = {'Retry': 'io.github.bsamsonov.listenreadkit.core'}
 
@@ -47,6 +57,7 @@ class InternalTest(unittest.TestCase):
         core = 'io.github.bsamsonov.listenreadkit.core.'
         self.assertEqual([(1, 'Retry')], check_internal.uses(f'import {core}Retry;\nRetry.run();', self.CLASSES))
         self.assertEqual([(2, 'Retry')], check_internal.uses(f'import {core}*;\nRetry.run();\n// Retry', self.CLASSES))
+        self.assertEqual([], check_internal.uses(f'import {core}*;\nimport com.example.Retry;\nRetry.run();', self.CLASSES))
         self.assertEqual([], check_internal.uses('import com.example.Retry;\nRetry.run();', self.CLASSES))
 
 

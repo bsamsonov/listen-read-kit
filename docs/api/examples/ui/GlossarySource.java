@@ -100,6 +100,6 @@ public final class GlossarySource implements TranslationSource {
     }
 
     private static String key(Request request) {
-        return request.lang() + "\n" + request.text();
+        return request.lang() + "\n" + request.text() + "\n" + request.sentence();
     }
 }

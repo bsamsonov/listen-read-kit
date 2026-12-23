@@ -2,7 +2,7 @@
 """Checks README.md and docs/ against the kit: a renamed method or a moved heading must not stay in the text.
 
 1. A java block is a run of lines of a file in docs/api/examples or example, which test.sh compiles.
-2. A name in `inline code` exists in the kit, its examples or the Android platform.
+2. A name in `inline code` exists in the kit, its examples or the Android platform; in `Type.member` the type has it.
 3. A link inside the repository leads to a file and to a heading of it.
 4. Every member in docs/api/signatures.txt is named in the file of its module.
 5. README names the classes marked @Internal, no more and no less.
@@ -60,23 +60,39 @@ def broken_links(file, text):
     return found
 
 
-def undescribed(signatures, text_of):
-    """Members of the API which the file of their module does not name."""
-    found, module, owner = [], None, ''
+def members(signatures):
+    """(module, type, name) of the types, with their own name first, and of their members; Outer.Inner for a nested type."""
+    module, owner = None, ''
     for line in signatures.splitlines():
-        head = re.match(r'\S.*listenreadkit\.(\w+)\.([\w.]+)', line)
-        if head and not line.startswith('#'):
+        head = re.match(r'[^\s#][^(]*?listenreadkit\.(\w+)\.([\w.]+)', line)
+        if head:
             module, owner = head.groups()
-            names = [owner.split('.')[-1]]
+            yield module, owner, owner.split('.')[-1]
+            if re.match(r'(?:\w+ )*record ', line):
+                for component in re.findall(r'(?<= )(\w+)(?=, |\)$|\) )', line.partition('(')[2]):
+                    yield module, owner, component
+        elif line == 'resources':
+            module = None
         elif line.startswith('    ') and module:
-            name = re.match(r'.*?(\w+)\(', line) or MEMBER.search(line)
-            names = [name.group(1)]
-        else:
-            module = None if line == 'resources' else module
-            continue
-        # The life cycle of an activity is Android's
-        found += [f'{module}.md: {owner}.{n}' for n in names if n not in text_of(module) and not re.match(r'on[A-Z]|attachBase', n)]
-    return found
+            yield module, owner, (re.match(r'.*?(\w+)\(', line) or MEMBER.search(line)).group(1)
+
+
+def undescribed(signatures, text_of):
+    """Members of the API which the file of their module does not name. The life cycle of an activity is Android's."""
+    return [f'{module}.md: {owner}.{n}' for module, owner, n in members(signatures)
+            if n not in text_of(module) and not re.match(r'on[A-Z]|attachBase', n)]
+
+
+def lost_members(text, signatures):
+    """`Type.member` where the type of the API has no such member and no such nested type."""
+    has = {}
+    for _, owner, name in members(signatures):
+        *outer, own = owner.split('.')
+        has.setdefault(own, set()).add(name)
+        if outer:
+            has.setdefault(outer[-1], set()).add(own)
+    return sorted({f'{t}.{n}' for code in re.findall(r'`([^`\n]+)`', BLOCK.sub('', text))
+                   for t, n in re.findall(r'\b([A-Z]\w+)\.(\w+)', code) if t in has and n not in has[t] | {'class', 'java'}})
 
 
 def main():
@@ -98,6 +114,7 @@ def main():
         name = file.relative_to(ROOT)
         problems += [f'{name}: not in the examples: {b}' for b in loose_blocks(text, examples)]
         problems += [f'{name}: no such name: {n}' for n in unknown_names(text, known)] if len(sys.argv) > 1 else []
+        problems += [f'{name}: no such member: {n}' for n in lost_members(text, signatures)]
         problems += [f'{name}: broken link: {link}' for link in broken_links(file, text)]
     words = {m: set(re.findall(r'\w+', (ROOT / f'docs/api/{m}.md').read_text(encoding='utf-8'))) for m in check_internal.MODULES}
     problems += [f'docs/api/{p} is not described' for p in undescribed(signatures, words.get)]

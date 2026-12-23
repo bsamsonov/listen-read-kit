@@ -31,7 +31,8 @@ def uses(text, classes):
     for number, line in enumerate(text.splitlines(), 1):
         for name, package in classes.items():
             full = re.search(re.escape(package + '.' + name) + r'\b', line)
-            starred = f'import {package}.*;' in text and not line.lstrip().startswith(('*', '//', '/*')) \
+            other = re.search(rf'^import (?!{re.escape(package)}\.)[\w.]+\.{name};', text, re.M)
+            starred = f'import {package}.*;' in text and not other and not line.lstrip().startswith(('*', '//', '/*')) \
                 and re.search(rf'(?<![\w.]){name}\b', line)
             if full or starred:
                 found.append((number, name))
