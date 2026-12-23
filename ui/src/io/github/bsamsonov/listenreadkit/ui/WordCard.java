@@ -2,6 +2,7 @@ package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
 import io.github.bsamsonov.listenreadkit.core.Card;
+import io.github.bsamsonov.listenreadkit.core.DownloadsCopy;
 import io.github.bsamsonov.listenreadkit.core.EntryOrder;
 import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
 import io.github.bsamsonov.listenreadkit.core.SenseGroups;
@@ -26,7 +27,6 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
@@ -61,7 +61,6 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 /**
  * The lower half of the screen: senses of the tapped word, marked in the text above. The chosen senses (the first one unless
@@ -1017,114 +1015,94 @@ public final class WordCard extends LinearLayout {
 
     /**
      * A copy in Downloads, for the import of AnkiDroid: other apps can't open a file in Android/data.
-     * The old copy goes only when the new one can be seen.
      * Returns the name of the copy, null if there is none.
      */
-    private interface ExportContent { void write(OutputStream out) throws IOException; }
-
-    private String export(Context c, String exportName, boolean ownCopy, ExportContent content) {
-        ContentResolver resolver = c.getContentResolver();
-        SharedPreferences prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        // A numbered copy may have the other export's requested name.
-        Set<String> ownCopies = new HashSet<>();
-        Uri copy = null;
-        try {
-            ownCopies.addAll(prefs.getStringSet(PREF_OWN_COPIES, Collections.emptySet()));
-            Map<Uri, String> old = exported(resolver, exportName, ownCopy, ownCopies);
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.MediaColumns.DISPLAY_NAME, exportName);
-            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/tab-separated-values");
-            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-            copy = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-            if (copy == null) throw new IOException("no entry in Downloads");
-            if (ownCopy) {
-                ownCopies.add(copy.toString());
-                if (!prefs.edit().putStringSet(PREF_OWN_COPIES, new HashSet<>(ownCopies)).commit())
-                    throw new IOException("can't record the own translations copy");
-            }
-            try (OutputStream out = resolver.openOutputStream(copy)) {
-                if (out == null) throw new IOException("no file in Downloads");
-                content.write(out);
-            }
-            values.clear();
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            if (resolver.update(copy, values, null, null) != 1) throw new IOException("not published in Downloads");
-            return replaceOld(resolver, old, copy, exportName, ownCopies);
-        } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "copy in Downloads", e);
-            try {
-                if (copy != null && resolver.delete(copy, null, null) == 1) ownCopies.remove(copy.toString());
-            } catch (RuntimeException e2) {
-                Log.e(TAG, "unfinished copy in Downloads", e2);
-            }
-            return null;
-        } finally {
-            if (ownCopy && copy != null) prefs.edit().putStringSet(PREF_OWN_COPIES, ownCopies).apply();
-        }
+    private String export(Context c, String exportName, boolean ownCopy, DownloadsCopy.Content content) {
+        return DownloadsCopy.export(new MediaStoreDownloads(c), exportName, ownCopy, content);
     }
 
-    /**
-     * The new copy is already there, with "(1)" or "(2)" in its name if the plain one was taken. Then it gets the name
-     * of our old copy, so the name stays the same from word to word; a file of an earlier install can't be touched
-     * and keeps the plain one. Returns the name in the end.
-     */
-    private String replaceOld(ContentResolver resolver, Map<Uri, String> old, Uri copy, String exportName,
-                              Set<String> ownCopies) {
-        try {
-            String free = null;
-            for (Map.Entry<Uri, String> e : old.entrySet()) {
-                if (resolver.delete(e.getKey(), null, null) != 1) continue;
-                ownCopies.remove(e.getKey().toString());
-                if (free == null || e.getValue().equals(exportName)) free = e.getValue();
-            }
-            if (free != null && !exportName.equals(name(resolver, copy))) {
-                ContentValues name = new ContentValues();
-                name.put(MediaStore.MediaColumns.DISPLAY_NAME, free);
-                resolver.update(copy, name, null, null);
-            }
-        } catch (RuntimeException e) {
-            Log.w(TAG, "old copy in Downloads", e);
-        }
-        String name = name(resolver, copy);
-        return name == null ? exportName : name;
-    }
+    private static final class MediaStoreDownloads implements DownloadsCopy.Downloads<Uri> {
+        private final ContentResolver resolver;
+        private final SharedPreferences prefs;
 
-    private static String name(ContentResolver resolver, Uri copy) {
-        try (Cursor row = resolver.query(copy, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
-            return row != null && row.moveToFirst() ? row.getString(0) : null;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "name of the copy in Downloads", e);
-            return null;
+        MediaStoreDownloads(Context c) {
+            resolver = c.getContentResolver();
+            prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         }
-    }
 
-    /**
-     * Our earlier copies, unfinished ones too. Without a permission only our own files are found here.
-     * A copy the owner has renamed or moved to a folder is his.
-     */
-    private Map<Uri, String> exported(ContentResolver resolver, String exportName, boolean ownCopy, Set<String> ownCopies) {
-        Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-        Bundle query = new Bundle();
-        Uri all = Compat.includingPending(downloads, query);
-        query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.MediaColumns.RELATIVE_PATH + " = ?");
-        query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
-                new String[]{Environment.DIRECTORY_DOWNLOADS + "/"});
-        int dot = exportName.lastIndexOf('.');
-        int extension = dot < 0 ? exportName.length() : dot;
-        Pattern copies = Pattern.compile(Pattern.quote(exportName.substring(0, extension))
-                + "( \\(\\d+\\))?" + Pattern.quote(exportName.substring(extension)));
-        Map<Uri, String> found = new LinkedHashMap<>();
-        try (Cursor rows = resolver.query(all, new String[]{MediaStore.MediaColumns._ID,
-                MediaStore.MediaColumns.DISPLAY_NAME}, query, null)) {
-            while (rows != null && rows.moveToNext()) {
-                String name = rows.getString(1);
-                Uri uri = ContentUris.withAppendedId(downloads, rows.getLong(0));
-                if (name != null && copies.matcher(name).matches() && ownCopy == ownCopies.contains(uri.toString())) {
-                    found.put(uri, name);
+        @Override public Set<String> ownCopies() {
+            return prefs.getStringSet(PREF_OWN_COPIES, Collections.emptySet());
+        }
+
+        @Override public boolean recordOwnCopies(Set<String> copies) {
+            return prefs.edit().putStringSet(PREF_OWN_COPIES, copies).commit();
+        }
+
+        @Override public void keepOwnCopies(Set<String> copies) {
+            prefs.edit().putStringSet(PREF_OWN_COPIES, copies).apply();
+        }
+
+        @Override public Map<Uri, String> files(String folder) {
+            Uri downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            Bundle query = new Bundle();
+            Uri all = Compat.includingPending(downloads, query);
+            query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.MediaColumns.RELATIVE_PATH + " = ?");
+            query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, new String[]{folder});
+            Map<Uri, String> found = new LinkedHashMap<>();
+            try (Cursor rows = resolver.query(all, new String[]{MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DISPLAY_NAME}, query, null)) {
+                while (rows != null && rows.moveToNext()) {
+                    String name = rows.getString(1);
+                    found.put(ContentUris.withAppendedId(downloads, rows.getLong(0)), name);
                 }
             }
+            return found;
         }
-        return found;
+
+        @Override public Uri create(String name) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/tab-separated-values");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            return resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        }
+
+        @Override public OutputStream open(Uri file) throws IOException {
+            return resolver.openOutputStream(file);
+        }
+
+        @Override public boolean publish(Uri file) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            return resolver.update(file, values, null, null) == 1;
+        }
+
+        @Override public boolean delete(Uri file) {
+            return resolver.delete(file, null, null) == 1;
+        }
+
+        @Override public void rename(Uri file, String name) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            resolver.update(file, values, null, null);
+        }
+
+        @Override public String name(Uri file) {
+            try (Cursor row = resolver.query(file, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                return row != null && row.moveToFirst() ? row.getString(0) : null;
+            } catch (RuntimeException e) {
+                Log.w(TAG, "name of the copy in Downloads", e);
+                return null;
+            }
+        }
+
+        @Override public void error(String what, Exception e) {
+            Log.e(TAG, what, e);
+        }
+
+        @Override public void warning(String what, Exception e) {
+            Log.w(TAG, what, e);
+        }
     }
 
     private TranslationSource.Request request(String text, TranslationSource.Kind kind) {

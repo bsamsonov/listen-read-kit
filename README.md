@@ -188,7 +188,7 @@ git -C kit diff <old tag> <new tag> -- docs/api/signatures.txt   # versions afte
 Classes marked `@Internal` are public only because another module of the kit uses them. They may change or go in any version:
 
 - `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
-  `DictStore`, `DictVersion`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
+  `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
   `Whitespace`, `WordActions`, `WordsTsv`.
 
 `python3 kit/tools/check_internal.py app/src` finds the uses of these classes in your app.
