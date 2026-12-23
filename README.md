@@ -162,7 +162,8 @@ The no-backup directory of the app holds `dict.tsv`, unpacked from the assets, a
 Anki note types are named by `modelName` for Russian and `modelName (German)` and the like for other
 languages; default decks follow the same rule with `defaultDeck`. The fields are `Word`, `IPA`, `Translation`,
 `Example`, `Source`, the card templates `EN -> RU` and `RU -> EN` (with the code of the language). Renaming
-any of them leaves the notes of earlier versions behind.
+any of them in a new version leaves the notes of earlier versions behind. In AnkiDroid the reader may add
+fields and card templates; a note type without one of these names is not written to, and the card says so.
 
 The built-in language is Russian: it needs no download and its names have no suffix.
 

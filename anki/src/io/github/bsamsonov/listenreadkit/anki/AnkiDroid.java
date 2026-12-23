@@ -16,6 +16,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.util.Log;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class AnkiDroid {
     public static final String PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE";
 
@@ -26,8 +29,6 @@ public final class AnkiDroid {
     private static final Uri DECKS = Uri.withAppendedPath(ROOT, "decks");
     private static final Uri NOTES = Uri.withAppendedPath(ROOT, "notes");
     private static final Uri NOTES_V2 = Uri.withAppendedPath(ROOT, "notes_v2");
-    private static final String FIELD_NAMES = String.join(AnkiFormat.SEPARATOR,
-            "Word", "IPA", "Translation", "Example", "Source");
     private static final String CSS = """
 
             .card { font-family: sans-serif; font-size: 22px; text-align: center; }
@@ -88,23 +89,36 @@ public final class AnkiDroid {
 
                 ContentResolver resolver = context.getContentResolver();
                 stage = "Reading note type";
-                Uri model = findModel(resolver);
-                if (model != null) {
-                    checkTemplates(resolver, model);
+                NoteType type = findModel(resolver);
+                boolean rewrite = false;
+                if (type != null) {
+                    if (AnkiFormat.fields(card, type.fields) == null) return changed("fields");
                     stage = "Checking for duplicate notes";
-                    if (isDuplicate(resolver, ContentUris.parseId(model), card.word)) return AnkiResult.DUPLICATE;
+                    Boolean duplicate = findDuplicate(resolver, ContentUris.parseId(type.uri),
+                            AnkiFormat.wordField(type.fields), card.word);
+                    stage = "Reading note type templates";
+                    switch (AnkiFormat.templates(templates(resolver, type.uri), templateNames, duplicate != null)) {
+                        case CHANGED: return changed("templates");
+                        case REWRITE: rewrite = true; break;
+                        default: break;
+                    }
+                    if (Boolean.TRUE.equals(duplicate)) return AnkiResult.DUPLICATE;
                 }
                 if (card.translation == null || Whitespace.isBlank(card.translation)) throw new Failure("Translation is empty");
 
                 stage = "Preparing deck";
                 long deckId = findOrCreateDeck(resolver);
-                if (model == null) {
+                if (type == null) {
                     stage = "Creating note type";
-                    model = createModel(resolver, deckId);
-                    checkTemplates(resolver, model);
+                    type = new NoteType(createModel(resolver, deckId), AnkiFormat.FIELD_NAMES);
+                    rewrite = true;
+                }
+                if (rewrite) {
+                    stage = "Writing note type templates";
+                    writeTemplates(resolver, type.uri);
                 }
                 stage = "Adding note";
-                addNote(resolver, ContentUris.parseId(model), deckId, card);
+                addNote(resolver, type, deckId, card);
                 return AnkiResult.ADDED;
             } catch (Failure e) {
                 Log.w(TAG, e.getMessage());
@@ -117,12 +131,18 @@ public final class AnkiDroid {
         }
     }
 
-    private Uri findModel(ContentResolver resolver) {
+    private record NoteType(Uri uri, String fields) {}
+
+    private static AnkiResult changed(String what) {
+        Log.w(TAG, "Note type was changed: " + what);
+        return AnkiResult.NOTE_TYPE_CHANGED;
+    }
+
+    private NoteType findModel(ContentResolver resolver) {
         try (Cursor models = query(resolver, MODELS, "_id", "name", "field_names")) {
             while (models.moveToNext()) {
                 if (!modelName.equals(models.getString(1))) continue;
-                if (!FIELD_NAMES.equals(models.getString(2))) throw new Failure("Note type has unexpected fields");
-                return ContentUris.withAppendedId(MODELS, models.getLong(0));
+                return new NoteType(ContentUris.withAppendedId(MODELS, models.getLong(0)), models.getString(2));
             }
         }
         return null;
@@ -146,13 +166,17 @@ public final class AnkiDroid {
     private Uri createModel(ContentResolver resolver, long deckId) {
         ContentValues values = new ContentValues();
         values.put("name", modelName);
-        values.put("field_names", FIELD_NAMES);
+        values.put("field_names", AnkiFormat.FIELD_NAMES);
         values.put("num_cards", TEMPLATES.length);
         values.put("css", CSS);
         values.put("deck_id", deckId);
         Uri model = resolver.insert(MODELS, values);
         if (model == null) throw new Failure("Note type insertion failed", true);
+        return model;
+    }
 
+    /** The provider cannot delete a model after a failed template update: the next save writes them again. */
+    private void writeTemplates(ContentResolver resolver, Uri model) {
         Uri templates = Uri.withAppendedPath(model, "templates");
         for (int i = 0; i < TEMPLATES.length; i++) {
             ContentValues template = new ContentValues();
@@ -163,39 +187,39 @@ public final class AnkiDroid {
                 throw new Failure("Note type template update was incomplete");
             }
         }
-        return model;
-    }
-
-    private void checkTemplates(ContentResolver resolver, Uri model) {
-        // The provider cannot delete a model after a failed template update: such a one still has the provider's
-        // own template names. The contents are not compared, the owner may change the look of the cards.
-        Uri templates = Uri.withAppendedPath(model, "templates");
-        try (Cursor rows = query(resolver, templates, "ord", "card_template_name")) {
-            if (rows.getCount() != TEMPLATES.length) throw new Failure("Note type has an unexpected template count");
-            for (int i = 0; rows.moveToNext(); i++) {
-                if (rows.getInt(0) != i || !templateNames[i].equals(rows.getString(1))) {
-                    throw new Failure("Note type templates are incomplete or incompatible");
-                }
-            }
+        if (AnkiFormat.templates(templates(resolver, model), templateNames, true) != AnkiFormat.Templates.READY) {
+            throw new Failure("Note type templates are incomplete");
         }
     }
 
-    private static boolean isDuplicate(ContentResolver resolver, long modelId, String word) {
+    /** The names only: the owner may change the look of the cards. */
+    private static List<String> templates(ContentResolver resolver, Uri model) {
+        try (Cursor rows = query(resolver, Uri.withAppendedPath(model, "templates"), "card_template_name")) {
+            List<String> names = new ArrayList<>();
+            while (rows.moveToNext()) names.add(rows.getString(0));
+            return names;
+        }
+    }
+
+    /** True if a note has this word, false if the type has other notes only, null if it has none. */
+    private static Boolean findDuplicate(ContentResolver resolver, long modelId, int wordField, String word) {
         // notes_v2 uses SQL, so the word never goes through Anki's browser search parser.
         try (Cursor notes = resolver.query(NOTES_V2, new String[]{"flds"}, "mid = ?",
                 new String[]{Long.toString(modelId)}, null)) {
             if (notes == null) throw new Failure("Note query returned no cursor", true);
+            Boolean found = null;
             while (notes.moveToNext()) {
-                if (AnkiFormat.sameWord(notes.getString(0), word)) return true;
+                if (AnkiFormat.sameWord(notes.getString(0), wordField, word)) return true;
+                found = false;
             }
-            return false;
+            return found;
         }
     }
 
-    private void addNote(ContentResolver resolver, long modelId, long deckId, Card card) {
+    private void addNote(ContentResolver resolver, NoteType type, long deckId, Card card) {
         ContentValues values = new ContentValues();
-        values.put("mid", modelId);
-        values.put("flds", AnkiFormat.fields(card));
+        values.put("mid", ContentUris.parseId(type.uri));
+        values.put("flds", AnkiFormat.fields(card, type.fields));
         values.put("tags", tags);
         // Only the bulk insert takes a deck; a single one puts the cards into the deck of the note type.
         Uri uri = NOTES.buildUpon().appendQueryParameter("deckId", Long.toString(deckId)).build();

@@ -90,18 +90,20 @@ The first template asks with the word, the IPA and the example, and speaks the w
 of AnkiDroid. The answer adds the translation and the source. The second template asks with the translation and
 answers with the word, the IPA, the example and the source.
 
-An existing note type is not modified. The user may change the look of the cards. `add` still requires:
+An existing note type with notes is not modified. The user may change the look of the cards, reorder the fields,
+add fields and card templates. `add` requires:
 
-- exactly the five fields above, in this order;
-- exactly two card templates, with the names above.
+- the five fields above, found by name; other fields stay empty;
+- the two card templates above, found by name.
 
-Otherwise every save returns `FAILED`. This also happens if the creation of a note type was interrupted before
-both templates were written. The kit does not repair or delete it: the user has to delete or rename that note type
+A type which has no notes, the five fields and exactly two templates with other names is what an interrupted
+creation leaves: `add` writes both templates again. Otherwise every save returns `NOTE_TYPE_CHANGED` and writes
+nothing. The kit never deletes a note type: the user has to restore the fields and templates or rename the type
 in AnkiDroid. A renamed note type is not found, and the next save creates a new one.
 
 ## Duplicates
 
-A duplicate is a note of the same note type whose first field equals `card.word`, ignoring case.
+A duplicate is a note of the same note type whose field `Word` equals `card.word`, ignoring case.
 
 - All decks are covered, because the search is by note type, not by deck.
 - Notes of other note types are not seen. With the naming of `TargetLang.model`, each language is separate.
@@ -121,13 +123,13 @@ The check reads the fields of all notes of the note type on every save.
 | `NO_PERMISSION` | The permission is not granted |
 | `DUPLICATE` | The note type exists and has a note with this word. Nothing is written |
 | `ADDED` | The note was inserted |
+| `NOTE_TYPE_CHANGED` | The note type lacks a field or a template of the kit, see above. Nothing is written |
 | `FAILED` | Anything else, see below |
 
 `FAILED` covers:
 
 - `card` is `null`, or `word` is `null` or blank;
 - `translation` is `null` or blank (a word that is already there still gives `DUPLICATE`);
-- the note type has other fields or templates;
 - the target deck is filtered;
 - AnkiDroid returned nothing, or threw a runtime exception, in both attempts.
 
@@ -146,7 +148,7 @@ AnkiDroid therefore delays all other saves. The lock does not cover other apps, 
 
 **Retry.** Currently `add` makes at most two attempts, 1.5 seconds apart. The second one follows a runtime
 exception from the provider, or an empty answer (no cursor, a failed insert), which a starting AnkiDroid can give.
-It runs all checks again. A wrong note type, a filtered deck or a missing word or translation is not retried.
+It runs all checks again. A changed note type, a filtered deck or a missing word or translation is not retried.
 If the thread is interrupted during the pause, `add` returns `FAILED` and keeps the interrupt flag.
 
 **Partial results.** `FAILED` does not roll back. A deck or a note type created before the failure stays.
@@ -201,6 +203,7 @@ private static String message(AnkiResult result) {
         case DUPLICATE -> "Already in Anki";
         case NO_ANKIDROID -> "AnkiDroid is not installed";
         case NO_PERMISSION -> "No access to AnkiDroid";
+        case NOTE_TYPE_CHANGED -> "The note type was changed in AnkiDroid";
         case FAILED -> "AnkiDroid did not take the card";
     };
 }

@@ -21,6 +21,7 @@
     <string name="kit_no_ankidroid">AnkiDroid не найден</string>
     <string name="kit_no_permission">нет доступа к AnkiDroid</string>
     <string name="kit_anki_failed">ошибка AnkiDroid</string>
+    <string name="kit_note_type_changed">тип заметки «%1$s» изменён. Верните в AnkiDroid его поля и оба типа карточек или переименуйте его; затем перенесите слова из настроек</string>
     <string name="kit_no_translation">нет перевода</string>
     <string name="kit_not_saved">Не сохранено: %s</string>
     <string name="kit_no_translator">Google Переводчик не установлен</string>

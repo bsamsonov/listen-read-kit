@@ -22,6 +22,7 @@
     <string name="kit_no_ankidroid">AnkiDroid not found</string>
     <string name="kit_no_permission">no access to AnkiDroid</string>
     <string name="kit_anki_failed">AnkiDroid error</string>
+    <string name="kit_note_type_changed">the note type “%1$s” was changed. In AnkiDroid restore its fields and both card types, or rename it; then transfer the words in the settings</string>
     <string name="kit_no_translation">no translation</string>
     <string name="kit_not_saved">Not saved: %s</string>
     <string name="kit_no_translator">Google Translate is not installed</string>

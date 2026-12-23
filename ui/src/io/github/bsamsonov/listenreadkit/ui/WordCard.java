@@ -674,14 +674,17 @@ public final class WordCard extends LinearLayout {
             return c.getString(R.string.kit_not_saved, e.getMessage());
         }
         String copy = export(c, file);
-        if (card.translation.isEmpty()) return onlyFile(c, saved, copy, R.string.kit_no_translation);
-        if (!ankiAvailable) return onlyFile(c, saved, copy, R.string.kit_no_ankidroid);
-        switch (new AnkiDroid(c, deck, TargetLang.model(config.modelName(), card.lang), config.tags(), card.lang).add(card)) {
+        if (card.translation.isEmpty()) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation));
+        if (!ankiAvailable) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
+        String model = TargetLang.model(config.modelName(), card.lang);
+        switch (new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card)) {
             case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
             case DUPLICATE: return withOther(c, saved, c.getString(R.string.kit_duplicate));
-            case NO_ANKIDROID: return onlyFile(c, saved, copy, R.string.kit_no_ankidroid);
-            case NO_PERMISSION: return onlyFile(c, saved, copy, R.string.kit_no_permission);
-            default: return onlyFile(c, saved, copy, R.string.kit_anki_failed);
+            case NO_ANKIDROID: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
+            case NO_PERMISSION: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
+            case NOTE_TYPE_CHANGED:
+                return onlyFile(c, saved, copy, c.getString(R.string.kit_note_type_changed, model));
+            default: return onlyFile(c, saved, copy, c.getString(R.string.kit_anki_failed));
         }
     }
 
@@ -696,12 +699,12 @@ public final class WordCard extends LinearLayout {
         return c.getString(R.string.kit_file_other, t.length() > 120 ? t.substring(0, 119) + "…" : t);
     }
 
-    private static String onlyFile(Context c, WordsTsv.Saved saved, String copy, int why) {
+    private static String onlyFile(Context c, WordsTsv.Saved saved, String copy, String why) {
         if (saved.outcome() == WordsTsv.Outcome.SAME || saved.outcome() == WordsTsv.Outcome.OTHER) {
-            return c.getString(R.string.kit_not_in_anki, inFile(c, saved), c.getString(why));
+            return c.getString(R.string.kit_not_in_anki, inFile(c, saved), why);
         }
-        return copy == null ? c.getString(R.string.kit_only_file_inside, c.getString(why))
-                : c.getString(R.string.kit_only_file, copy, c.getString(why));
+        return copy == null ? c.getString(R.string.kit_only_file_inside, why)
+                : c.getString(R.string.kit_only_file, copy, why);
     }
 
     /**

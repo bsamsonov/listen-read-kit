@@ -53,6 +53,7 @@ final class WordActionsTest {
             eq(new WordActions.Counts(1, 1, 2, true), WordActions.transfer(rows, add));
             eq(List.of("fox", "hare", "error"), attempts);
             eq(new WordActions.Counts(0, 2, 2, true), WordActions.transfer(words.read(), add));
+            eq(new WordActions.Counts(0, 0, 1, true), WordActions.transfer(words.read(), card -> AnkiResult.NOTE_TYPE_CHANGED));
             eq(new WordActions.Counts(0, 4, 2, false), WordActions.transfer(words.read(), card -> AnkiResult.DUPLICATE));
         } finally {
             Files.deleteIfExists(file);

@@ -241,7 +241,8 @@ The result of adding a card with `AnkiDroid.add` of the `anki` module.
 | `DUPLICATE` | The note type already has this word, ignoring case |
 | `NO_ANKIDROID` | AnkiDroid is not available to the app |
 | `NO_PERMISSION` | The app does not have the AnkiDroid permission |
-| `FAILED` | Any other failure, for example a blank translation or an incompatible note type |
+| `FAILED` | Any other failure, for example a blank translation |
+| `NOTE_TYPE_CHANGED` | The note type lacks a field or a card template of the kit |
 
 ```java
 static String report(AnkiResult result) {
@@ -251,6 +252,7 @@ static String report(AnkiResult result) {
         case NO_ANKIDROID -> "AnkiDroid is not installed";
         case NO_PERMISSION -> "No access to AnkiDroid";
         case FAILED -> "AnkiDroid did not take the card";
+        case NOTE_TYPE_CHANGED -> "The note type was changed in AnkiDroid";
     };
 }
 ```
