@@ -145,6 +145,9 @@ The preferences file `settings` (`WordCard.PREFS`):
 | `dict_lang` | The chosen language of the translations; absent: `ru` |
 | `dict` | When the app was installed or updated, as of the last unpacking of `dict.tsv` |
 
+The preferences file `listen_read_kit_anki` has one key, `unfinished_note_type`: the id of a note type whose
+templates could not be written. It is there only until they are.
+
 `words.tsv` in the external files directory of the app is UTF-8, separated by tabs, with the header
 `word ipa translation example source added status`. A row for Russian has these seven columns; a row for
 another language has an eighth, the language code. Tabs and line breaks inside a value become spaces, `added`

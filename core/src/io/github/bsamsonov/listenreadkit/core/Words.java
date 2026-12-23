@@ -103,11 +103,13 @@ public final class Words {
         if (start > 0) {
             char before = text.charAt(start - 1);
             if (before == '“' || before == '‘' || (before == '"' || before == '\'')
-                    && (start == 1 || Character.isWhitespace(text.charAt(start - 2)))) return false;
+                    && (start == 1 || blank(text.charAt(start - 2)))) return false;
         }
         for (int i = sentence()[0]; i < start; i++) if (Character.isLetterOrDigit(text.charAt(i))) return true;
         return false;
     }
+
+    private static boolean blank(char c) { return Character.isWhitespace(c) || Character.isSpaceChar(c); }
 
     /** A word as a revision of the text may spell it: no case, a typographic apostrophe as a straight one. */
     private static String same(String word) { return word.toLowerCase(Locale.ROOT).replace('\u2019', '\''); }

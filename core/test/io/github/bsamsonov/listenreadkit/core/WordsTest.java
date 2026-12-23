@@ -14,6 +14,7 @@ public final class WordsTest {
         check("false", name("He left.\nUnhappy was she", "Unhappy"));
         check("false", name("He said, “Unhappy people!”", "Unhappy"));
         check("false", name("He said, \"Unhappy people!\"", "Unhappy"));
+        check("false", name("He said,\u00a0\"Unhappy people!\"", "Unhappy"));
         check("false", name("— Unhappy? she asked.", "Unhappy"));
         check("false", name("He was UNHAPPY.", "UNHAPPY"));
         check("false", name("He was unhappy.", "unhappy"));

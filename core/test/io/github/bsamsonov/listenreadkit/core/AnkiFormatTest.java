@@ -32,16 +32,19 @@ final class AnkiFormatTest {
         check(!AnkiFormat.sameWord("fox", 2, "fox"), "no such field");
 
         String[] ours = {"EN -> RU", "RU -> EN"};
-        for (boolean notes : new boolean[]{false, true}) {
-            check(AnkiFormat.templates(List.of("RU -> EN", "Mine", "EN -> RU"), ours, notes)
+        for (boolean unfinished : new boolean[]{false, true}) {
+            check(AnkiFormat.templates(List.of("RU -> EN", "Mine", "EN -> RU"), ours, unfinished)
                     == AnkiFormat.Templates.READY, "extra and reordered templates");
         }
         List<String> failed = List.of("Card 1", "Card 2");
-        check(AnkiFormat.templates(failed, ours, false) == AnkiFormat.Templates.REWRITE, "failed creation");
-        check(AnkiFormat.templates(failed, ours, true) == AnkiFormat.Templates.CHANGED, "notes are not rewritten");
-        check(AnkiFormat.templates(List.of("EN -> RU"), ours, false) == AnkiFormat.Templates.CHANGED, "one template");
-        check(AnkiFormat.templates(List.of("EN -> RU", "a", "b"), ours, false) == AnkiFormat.Templates.CHANGED,
+        check(AnkiFormat.templates(failed, ours, true) == AnkiFormat.Templates.REWRITE, "failed creation");
+        check(AnkiFormat.templates(failed, ours, false) == AnkiFormat.Templates.CHANGED, "renamed by the owner");
+        check(AnkiFormat.templates(List.of("EN -> RU"), ours, true) == AnkiFormat.Templates.CHANGED, "one template");
+        check(AnkiFormat.templates(List.of("EN -> RU", "a", "b"), ours, true) == AnkiFormat.Templates.CHANGED,
                 "edited by the owner");
+        String[] same = {"EN -> EN", "EN -> EN"};
+        check(AnkiFormat.templates(List.of("EN -> EN"), same, false) == AnkiFormat.Templates.CHANGED, "one of two of a name");
+        check(AnkiFormat.templates(List.of(same), same, false) == AnkiFormat.Templates.READY, "two of a name");
     }
 
     private static void check(boolean condition, String label) {

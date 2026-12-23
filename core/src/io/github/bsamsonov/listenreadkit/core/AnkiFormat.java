@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -43,12 +44,15 @@ public final class AnkiFormat {
     }
 
     /**
-     * Our templates are looked for by name, others do not matter. A type without notes and with as many templates
-     * as the kit makes is what a failed creation leaves: they are written again.
+     * Our templates are looked for by name, others do not matter. {@code unfinished}: the kit has created this type,
+     * could not write its templates, and there are no notes yet, so they are written again.
      */
-    public static Templates templates(List<String> existing, String[] ours, boolean hasNotes) {
-        if (existing.containsAll(Arrays.asList(ours))) return Templates.READY;
-        return !hasNotes && existing.size() == ours.length ? Templates.REWRITE : Templates.CHANGED;
+    public static Templates templates(List<String> existing, String[] ours, boolean unfinished) {
+        List<String> left = new ArrayList<>(existing);
+        boolean all = true;
+        for (String name : ours) all &= left.remove(name);   // both have one name if the language is English
+        if (all) return Templates.READY;
+        return unfinished && existing.size() == ours.length ? Templates.REWRITE : Templates.CHANGED;
     }
 
     public static boolean sameWord(String fields, String word) {

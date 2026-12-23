@@ -97,8 +97,8 @@ add fields and card templates. `add` requires:
 - the five fields above, found by name; other fields stay empty;
 - the two card templates above, found by name.
 
-A type which has no notes, the five fields and exactly two templates with other names is what an interrupted
-creation leaves: `add` writes both templates again. Otherwise every save returns `NOTE_TYPE_CHANGED` and writes
+If the creation of the type was interrupted, the kit remembers its id, and the next `add` writes both templates
+again while the type has no notes. Otherwise every save returns `NOTE_TYPE_CHANGED` and writes
 nothing. The kit never deletes a note type: the user has to restore the fields and templates or rename the type
 in AnkiDroid. A renamed note type is not found, and the next save creates a new one.
 

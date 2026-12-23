@@ -11,6 +11,7 @@ import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -29,6 +30,8 @@ public final class AnkiDroid {
     private static final Uri DECKS = Uri.withAppendedPath(ROOT, "decks");
     private static final Uri NOTES = Uri.withAppendedPath(ROOT, "notes");
     private static final Uri NOTES_V2 = Uri.withAppendedPath(ROOT, "notes_v2");
+    /** The id of a note type whose templates are not written yet: only such a one may be written again. */
+    private static final String STATE = "listen_read_kit_anki", UNFINISHED = "unfinished_note_type";
     private static final String CSS = """
 
             .card { font-family: sans-serif; font-size: 22px; text-align: center; }
@@ -97,7 +100,8 @@ public final class AnkiDroid {
                     Boolean duplicate = findDuplicate(resolver, ContentUris.parseId(type.uri),
                             AnkiFormat.wordField(type.fields), card.word);
                     stage = "Reading note type templates";
-                    switch (AnkiFormat.templates(templates(resolver, type.uri), templateNames, duplicate != null)) {
+                    switch (AnkiFormat.templates(templates(resolver, type.uri), templateNames,
+                            duplicate == null && ContentUris.parseId(type.uri) == state().getLong(UNFINISHED, -1))) {
                         case CHANGED: return changed("templates");
                         case REWRITE: rewrite = true; break;
                         default: break;
@@ -111,11 +115,13 @@ public final class AnkiDroid {
                 if (type == null) {
                     stage = "Creating note type";
                     type = new NoteType(createModel(resolver, deckId), AnkiFormat.FIELD_NAMES);
+                    state().edit().putLong(UNFINISHED, ContentUris.parseId(type.uri)).commit();
                     rewrite = true;
                 }
                 if (rewrite) {
                     stage = "Writing note type templates";
                     writeTemplates(resolver, type.uri, templateNames);
+                    state().edit().remove(UNFINISHED).apply();
                 }
                 stage = "Adding note";
                 addNote(resolver, type, deckId, card);
@@ -130,6 +136,8 @@ public final class AnkiDroid {
             }
         }
     }
+
+    private SharedPreferences state() { return context.getSharedPreferences(STATE, Context.MODE_PRIVATE); }
 
     private record NoteType(Uri uri, String fields) {}
 
@@ -187,7 +195,7 @@ public final class AnkiDroid {
                 throw new Failure("Note type template update was incomplete");
             }
         }
-        if (AnkiFormat.templates(templates(resolver, model), templateNames, true) != AnkiFormat.Templates.READY) {
+        if (AnkiFormat.templates(templates(resolver, model), templateNames, false) != AnkiFormat.Templates.READY) {
             throw new Failure("Note type templates are incomplete");
         }
     }
