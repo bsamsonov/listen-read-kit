@@ -40,7 +40,7 @@ public final class OwnTranslations {
         synchronized (OwnTranslations.class) {
             byte[] bytes = bytes();
             String text = WordActions.ownTranslation(translation);
-            if (text.isEmpty()) return false;
+            if (text.isEmpty() || key(word).isEmpty()) return false;
             List<Row> rows = matching(bytes, word, lang);
             List<String> previous = new ArrayList<>();
             for (Row row : rows) previous.add(row.fields[3]);

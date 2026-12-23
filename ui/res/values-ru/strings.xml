@@ -13,7 +13,7 @@
     <string name="kit_own_delete">Удалить</string>
     <string name="kit_own_delete_title">Удалить свой перевод?</string>
     <string name="kit_own_anki_unchanged">Карточка, уже добавленная в Anki, останется прежней.</string>
-    <string name="kit_own_duplicate">Уже есть в Anki. В карточке Anki останется прежний перевод.</string>
+    <string name="kit_own_duplicate">Уже есть в Anki. В карточке Anki останется прежний перевод</string>
     <string name="kit_translation_hint">Перевод</string>
     <string name="kit_dict_loading">Словарь готовится…</string>
     <string name="kit_google_translate">Google Translate</string>

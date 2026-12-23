@@ -36,6 +36,7 @@ final class OwnTranslationsTest {
         eq(null, own.find("fox", "ru"));
         own.remove("fox", "ru");
         eq(false, own.put("fox", "ru", "", DATE));
+        eq(false, own.put(" \n", "ru", "лиса", DATE));
         eq(false, Files.exists(file));
         eq(false, own.put(" Don't\nknow ", "ru", " не\tзнаю ", DATE));
         eq(HEADER + "Don't know\tru\t\tне знаю\t2026-12-23\n", Files.readString(file, UTF_8));
