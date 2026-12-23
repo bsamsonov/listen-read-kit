@@ -30,18 +30,23 @@ final class DownloadsCopyTest {
     }
 
     private static void threeSaves() {
-        Fake fake = new Fake();
-        check("first name", NAME, save(fake, NAME, false, "one"));
-        check("second name", NAME, save(fake, NAME, false, "two"));
-        check("third name", NAME, save(fake, NAME, false, "three"));
-        check("one file after three saves", List.of("words.tsv=three"), fake.listing());
-        check("a whole copy at any moment", false, fake.gap);
-        check("nothing recorded for words", Set.of(), fake.recorded);
-        check("no errors", List.of(), fake.log);
+        for (boolean late : new boolean[]{false, true}) {
+            String label = late ? " (numbered when published)" : "";
+            Fake fake = new Fake();
+            fake.numberedLate = late;
+            check("first name" + label, NAME, save(fake, NAME, false, "one"));
+            check("second name" + label, NAME, save(fake, NAME, false, "two"));
+            check("third name" + label, NAME, save(fake, NAME, false, "three"));
+            check("one file after three saves" + label, List.of("words.tsv=three"), fake.listing());
+            check("a whole copy at any moment" + label, false, fake.gap);
+            check("nothing seen before it is whole" + label, false, fake.early);
+            check("nothing recorded for words" + label, Set.of(), fake.recorded);
+            check("no errors" + label, List.of(), fake.log);
+        }
     }
 
     private static void failedSave() {
-        for (String fault : new String[]{"no entry", "no stream", "write", "write runtime", "publish", "publish throws"}) {
+        for (String fault : new String[]{"no entry", "no stream", "write", "write runtime", "close", "publish", "publish throws"}) {
             for (boolean own : new boolean[]{false, true}) {
                 Fake fake = new Fake();
                 save(fake, NAME, own, "old");
@@ -220,6 +225,10 @@ final class DownloadsCopyTest {
         Set<String> recorded = new HashSet<>();
         String fault = "";
         boolean showForeign;
+        /** Newer Androids number the name of an unfinished file only when it is published. */
+        boolean numberedLate;
+        /** True once a file was published before it was written and closed. */
+        boolean early;
         /** True once there was a moment without a whole visible copy after the first one. */
         boolean gap;
         private boolean published;
@@ -299,7 +308,7 @@ final class DownloadsCopyTest {
         @Override public Integer create(String name) {
             if (fault.equals("no entry")) return null;
             File file = new File(name, "Download/", false);
-            file.name = free(name, file);
+            if (!numberedLate) file.name = free(name, file);
             file.pending = true;
             files.put(++last, file);
             watch();
@@ -312,7 +321,8 @@ final class DownloadsCopyTest {
             file.text = null;
             watch();
             return new ByteArrayOutputStream() {
-                @Override public void close() {
+                @Override public void close() throws IOException {
+                    if (fault.equals("close")) throw new IOException("disk full");
                     file.text = toString(StandardCharsets.UTF_8);
                     watch();
                 }
@@ -322,7 +332,10 @@ final class DownloadsCopyTest {
         @Override public boolean publish(Integer key) {
             if (fault.equals("publish throws")) throw new IllegalStateException("refused");
             if (fault.equals("publish")) return false;
-            files.get(key).pending = false;
+            File file = files.get(key);
+            if (file.text == null) early = true;
+            if (numberedLate) file.name = free(file.name, file);
+            file.pending = false;
             watch();
             return true;
         }
