@@ -60,7 +60,8 @@ public final class Books {
     /** What a list of books shows: the title, and the authors joined by ", " ("" if the format or the book has none). */
     public record Metadata(String title, String author) {}
 
-    static boolean supported(String fileName) {
+    /** Whether {@link #open} reads files with the extension of this name, ignoring case; false for null. */
+    public static boolean supported(String fileName) {
         if (fileName == null) return false;
         String name = fileName.toLowerCase(Locale.ROOT);
         return name.endsWith(".fb2") || name.endsWith(".zip") || name.endsWith(".epub")

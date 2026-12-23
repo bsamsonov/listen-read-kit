@@ -23,6 +23,7 @@ The `text` module turns an EPUB, FB2, HTML or plain text book into a list of tex
 | `static Book open(File file) throws IOException` | The whole book |
 | `static Book open(InputStream in, String fileName) throws IOException` | The whole book from a stream |
 | `static Metadata metadata(InputStream in, String fileName) throws IOException` | Title and authors only |
+| `static boolean supported(String fileName)` | `true` if `open` reads files with this extension, ignoring case; `false` for `null` |
 
 None of them returns `null`.
 
@@ -160,7 +161,9 @@ In an EPUB the entry comes from the book's own contents. The block it points to 
 |---|---|
 | `entry` | The `TocEntry` |
 | `depth` | 0 for a root; use it for indentation |
-| `hasChildren`, `expanded` | State of the node. They are writable fields; change `expanded` through `toggle` |
+| `parent` | The node above, `null` for a root. Read only |
+| `hasChildren` | Whether entries are nested in this one. Read only |
+| `expanded` | Whether the children are shown. A writable field; change it through `toggle` |
 
 At the start, the roots and the path to `current`, including `current` itself, are expanded. `current` is fixed at construction: build a new tree when the reading position moves. The entries need not be sorted by `block`: an EPUB may list them in another order. `TocTree` is not thread-safe; use it from one thread.
 
