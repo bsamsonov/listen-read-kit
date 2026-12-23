@@ -149,11 +149,15 @@ final class BooksTest {
         byte[] broken = "Первая “строка” ?".getBytes(StandardCharsets.UTF_8);
         broken[broken.length - 1] = (byte) 0x93;
         eq(List.of("Первая “строка” \ufffd"), texts(open(broken, "x.txt")));
+        byte[] cut = "\uFEFFCafé ?".getBytes(StandardCharsets.UTF_8);
+        cut[cut.length - 1] = (byte) 0x93;   // the mark names the encoding however many are broken
+        eq(List.of("Café \ufffd"), texts(open(cut, "x.txt")));
     }
 
     private static void binary() throws IOException {
         for (byte[] bytes : List.of("<\0a\0".getBytes(StandardCharsets.US_ASCII), "Text".getBytes(StandardCharsets.UTF_16LE),
-                "%PDF-1.7\n1 0 obj".getBytes(StandardCharsets.US_ASCII), new byte[5000])) {
+                "%PDF-1.7\n1 0 obj".getBytes(StandardCharsets.US_ASCII),
+                "%PDF-1.7\n(<html>)".getBytes(StandardCharsets.US_ASCII), new byte[5000])) {
             for (boolean meta : new boolean[]{false, true}) {
                 try {
                     if (meta) Books.metadata(new ByteArrayInputStream(bytes), "x.txt");

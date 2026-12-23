@@ -131,7 +131,7 @@ Both throw `IOException` if the file cannot be opened or mapped.
 
 The file is UTF-8 with `\n` line ends and no header. Each line is one sense with five tab-separated fields:
 key, headword, part of speech, gloss, translations. The key is the lower-case headword with straight
-apostrophes. Lines must be sorted by the unsigned bytes of the key, because the search is binary.
+apostrophes and composed letters (NFC). Lines must be sorted by the unsigned bytes of the key, because the search is binary.
 The order is not checked: in an unsorted file words are not found.
 
 ### `lookup(word)`

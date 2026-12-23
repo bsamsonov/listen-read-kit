@@ -2,7 +2,6 @@ package io.github.bsamsonov.listenreadkit.text;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,8 +61,6 @@ final class TxtBook {
         Books.Encoding marked = Books.unicodePrefix(bytes);
         int bom = marked.bom();
         // Only a mark selects UTF-16 or UTF-32: a text which begins with '<' and a zero byte is no evidence here.
-        if (bom > 0 && !marked.charset().equals(StandardCharsets.UTF_8))
-            return new String(bytes, bom, bytes.length - bom, marked.charset());
-        return Books.decode(bytes, bom);
+        return bom > 0 ? new String(bytes, bom, bytes.length - bom, marked.charset()) : Books.decode(bytes);
     }
 }

@@ -1,6 +1,7 @@
 import argparse
 import re
 import sqlite3
+import unicodedata
 from contextlib import closing
 from pathlib import Path
 
@@ -26,7 +27,7 @@ def clean(value):
 
 
 def key(headword):
-    return headword.lower().translate(APOSTROPHES).encode("utf-8")
+    return unicodedata.normalize("NFC", headword).lower().translate(APOSTROPHES).encode("utf-8")
 
 
 def build(source, output):

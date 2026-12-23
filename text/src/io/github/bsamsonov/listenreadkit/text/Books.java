@@ -33,6 +33,8 @@ public final class Books {
     enum Format { FB2, FB2_ZIP, EPUB, HTML, TXT }
 
     private static final int PREFIX_SIZE = 4096;
+    /** The title of an HTML book is looked for in so many bytes when its encoding has to be found out first. */
+    private static final int HEAD_SIZE = 1 << 20;
     private static final String TAG_PREFIX = "<(?:[\\w.-]+:)?";
     private static final Pattern FB2 = Pattern.compile(TAG_PREFIX + "FictionBook(?=[\\s/>])",
             Pattern.CASE_INSENSITIVE);
@@ -102,10 +104,10 @@ public final class Books {
             }
         }
         Format format = plainFormat(prefix, fileName);
-        if (format == Format.TXT && binary(prefix)) throw new IOException("Not a book in a supported format");
+        if (starts(prefix, '%', 'P', 'D', 'F', '-') || format == Format.TXT && binary(prefix)) throw new IOException("Not a book in a supported format");
         return switch (format) {
             case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta);
-            case HTML -> HtmlBook.read(htmlReader(buffered, prefix), meta);
+            case HTML -> HtmlBook.read(htmlReader(buffered, prefix, meta), meta);
             default -> TxtBook.read(buffered, fileName, meta);
         };
     }
@@ -175,9 +177,8 @@ public final class Books {
         return Format.TXT;
     }
 
-    /** A PDF file, or many zero bytes without the mark of UTF-16 or UTF-32; a stray one does not make a text unreadable. */
+    /** Many zero bytes without the mark of UTF-16 or UTF-32; a stray one does not make a text unreadable. */
     private static boolean binary(byte[] prefix) {
-        if (starts(prefix, '%', 'P', 'D', 'F', '-')) return true;
         if (unicodePrefix(prefix).bom > 0) return false;
         int zeros = 0;
         for (byte b : prefix) if (b == 0) zeros++;
@@ -202,11 +203,11 @@ public final class Books {
     }
 
     /** A page saved from an old site may not name its encoding. */
-    private static Reader htmlReader(InputStream in, byte[] prefix) throws IOException {
+    private static Reader htmlReader(InputStream in, byte[] prefix, boolean meta) throws IOException {
         Encoding encoding = unicodePrefix(prefix);
         if (encoding.bom > 0 || !encoding.charset.equals(StandardCharsets.UTF_8) || declaredEncoding(prefix, true) != null)
             return reader(in, prefix, true);
-        return new StringReader(decode(readAll(in), 0));
+        return new StringReader(decode(meta ? readPrefix(in, HEAD_SIZE) : readAll(in)));
     }
 
     /** null if the document names none. */
@@ -227,17 +228,17 @@ public final class Books {
     }
 
     /** Text which does not name its encoding: UTF-8, also with a few broken characters, else windows-1251. */
-    static String decode(byte[] bytes, int from) {
+    static String decode(byte[] bytes) {
         try {
-            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, from, bytes.length - from)).toString();
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
         } catch (CharacterCodingException invalidUtf8) {
-            String text = new String(bytes, from, bytes.length - from, StandardCharsets.UTF_8);
+            String text = new String(bytes, StandardCharsets.UTF_8);
             int broken = 0, good = 0;
             for (int i = 0; i < text.length(); i++) {
                 if (text.charAt(i) == '\ufffd') broken++;
                 else if (text.charAt(i) > 127) good++;
             }
-            return good > broken ? text : new String(bytes, from, bytes.length - from, Charset.forName("windows-1251"));
+            return good > broken ? text : new String(bytes, Charset.forName("windows-1251"));
         }
     }
 
