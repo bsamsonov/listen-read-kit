@@ -20,7 +20,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.1.1
+git -C kit checkout v0.1.2
 git add .gitmodules kit
 ```
 
@@ -28,7 +28,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.1.1   # the version you need
+git -C kit checkout v0.1.2   # the version you need
 git add kit
 ```
 

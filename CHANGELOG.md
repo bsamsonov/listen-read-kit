@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2026-12-23)
 
 - HTML without an `<html>` tag is read as HTML when it starts with `<!DOCTYPE html>` or is named `.htm` or `.html`.
 - An HTML book in windows-1251 which does not name its encoding is read correctly.
