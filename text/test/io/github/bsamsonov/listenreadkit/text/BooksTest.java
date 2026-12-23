@@ -197,6 +197,12 @@ final class BooksTest {
             eq(List.of("Да, “нет”"), texts(book));
             meta(book, Books.metadata(new ByteArrayInputStream(bytes), "x.html"));
         }
+
+        // The metadata are read from the first megabyte, which may end inside a letter
+        String start = "<html><title>Caf\u00e9</title><p>";
+        int length = start.getBytes(StandardCharsets.UTF_8).length;
+        byte[] cut = (start + "a".repeat((1 << 20) - 1 - length) + "\u00e9").getBytes(StandardCharsets.UTF_8);
+        eq("Caf\u00e9", Books.metadata(new ByteArrayInputStream(cut), "x.html").title());
     }
 
     private static void language() throws IOException {

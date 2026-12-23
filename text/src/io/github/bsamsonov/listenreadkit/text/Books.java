@@ -207,7 +207,12 @@ public final class Books {
         Encoding encoding = unicodePrefix(prefix);
         if (encoding.bom > 0 || !encoding.charset.equals(StandardCharsets.UTF_8) || declaredEncoding(prefix, true) != null)
             return reader(in, prefix, true);
-        return new StringReader(decode(meta ? readPrefix(in, HEAD_SIZE) : readAll(in)));
+        if (!meta) return new StringReader(decode(readAll(in)));
+        byte[] head = readPrefix(in, HEAD_SIZE);
+        int length = head.length;
+        // A letter cut in the middle would count as a broken one
+        if (length == HEAD_SIZE) while (length > 0 && head[length - 1] < 0) length--;
+        return new StringReader(decode(Arrays.copyOf(head, length)));
     }
 
     /** null if the document names none. */
