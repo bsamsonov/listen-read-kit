@@ -31,7 +31,7 @@ public final class AnkiDroid {
     private static final Uri NOTES = Uri.withAppendedPath(ROOT, "notes");
     private static final Uri NOTES_V2 = Uri.withAppendedPath(ROOT, "notes_v2");
     /** The id of a note type whose templates are not written yet: only such a one may be written again. */
-    private static final String STATE = "listen_read_kit_anki", UNFINISHED = "unfinished_note_type";
+    private static final String STATE = "listen_read_kit_anki", UNFINISHED = "unfinished_note_type_";   // + id
     private static final String CSS = """
 
             .card { font-family: sans-serif; font-size: 22px; text-align: center; }
@@ -100,11 +100,12 @@ public final class AnkiDroid {
                     Boolean duplicate = findDuplicate(resolver, ContentUris.parseId(type.uri),
                             AnkiFormat.wordField(type.fields), card.word);
                     stage = "Reading note type templates";
+                    if (duplicate != null) finished(type.uri);
                     switch (AnkiFormat.templates(templates(resolver, type.uri), templateNames,
-                            duplicate == null && ContentUris.parseId(type.uri) == state().getLong(UNFINISHED, -1))) {
+                            state().contains(unfinished(type.uri)))) {
                         case CHANGED: return changed("templates");
                         case REWRITE: rewrite = true; break;
-                        default: break;
+                        default: finished(type.uri);
                     }
                     if (Boolean.TRUE.equals(duplicate)) return AnkiResult.DUPLICATE;
                 }
@@ -115,13 +116,13 @@ public final class AnkiDroid {
                 if (type == null) {
                     stage = "Creating note type";
                     type = new NoteType(createModel(resolver, deckId), AnkiFormat.FIELD_NAMES);
-                    state().edit().putLong(UNFINISHED, ContentUris.parseId(type.uri)).commit();
+                    state().edit().putBoolean(unfinished(type.uri), true).commit();
                     rewrite = true;
                 }
                 if (rewrite) {
                     stage = "Writing note type templates";
                     writeTemplates(resolver, type.uri, templateNames);
-                    state().edit().remove(UNFINISHED).apply();
+                    finished(type.uri);
                 }
                 stage = "Adding note";
                 addNote(resolver, type, deckId, card);
@@ -138,6 +139,13 @@ public final class AnkiDroid {
     }
 
     private SharedPreferences state() { return context.getSharedPreferences(STATE, Context.MODE_PRIVATE); }
+
+    private static String unfinished(Uri type) { return UNFINISHED + ContentUris.parseId(type); }
+
+    /** From now on the templates are the owner's: they are never written again. */
+    private void finished(Uri type) {
+        if (state().contains(unfinished(type))) state().edit().remove(unfinished(type)).apply();
+    }
 
     private record NoteType(Uri uri, String fields) {}
 
