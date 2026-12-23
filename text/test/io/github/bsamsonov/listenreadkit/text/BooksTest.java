@@ -50,6 +50,7 @@ final class BooksTest {
         try {
             fb2();
             txt();
+            markedTxt();
             html();
             System.out.println("BooksTest: ok");
         } catch (Exception | AssertionError error) {
@@ -128,6 +129,22 @@ final class BooksTest {
         meta(russian, Books.metadata(new ByteArrayInputStream(encoded), "Книга.TXT"));
         Book bom = open("\uFEFFЯ\nБ".getBytes(StandardCharsets.UTF_8), "x.txt");
         eq(List.of("Я", "Б"), texts(bom));
+    }
+
+    private static void markedTxt() throws IOException {
+        String input = "\uFEFFПервая строка\r\nSecond line\r\n";
+        for (String charset : List.of("UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE")) {
+            byte[] bytes = input.getBytes(Charset.forName(charset));
+            Book book = open(bytes, "marked.txt");
+            eq(List.of("Первая строка", "Second line"), texts(book));
+            meta(book, Books.metadata(new ByteArrayInputStream(bytes), "marked.txt"));
+            // A cut off last character is replaced, it does not break the book.
+            Book cut = open(Arrays.copyOf(bytes, bytes.length - 1), "cut.txt");
+            eq("Первая строка", texts(cut).get(0));
+        }
+        // Without a mark nothing changes, even when the bytes look like UTF-16.
+        Book unmarked = open("<\0a\0".getBytes(StandardCharsets.US_ASCII), "x.txt");
+        eq(List.of("<\0a\0"), texts(unmarked));
     }
 
     private static void html() throws IOException {

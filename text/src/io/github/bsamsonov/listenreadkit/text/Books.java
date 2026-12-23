@@ -216,9 +216,9 @@ public final class Books {
         return bytes;
     }
 
-    private record Encoding(Charset charset, int bom) {}
+    record Encoding(Charset charset, int bom) {}
 
-    private static Encoding unicodePrefix(byte[] prefix) {
+    static Encoding unicodePrefix(byte[] prefix) {
         if (starts(prefix, 0x00, 0x00, 0xfe, 0xff)) return new Encoding(Charset.forName("UTF-32BE"), 4);
         if (starts(prefix, 0xff, 0xfe, 0x00, 0x00)) return new Encoding(Charset.forName("UTF-32LE"), 4);
         if (starts(prefix, 0xef, 0xbb, 0xbf)) return new Encoding(StandardCharsets.UTF_8, 3);

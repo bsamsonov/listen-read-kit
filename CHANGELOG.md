@@ -5,6 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ## Unreleased
 
 - `docs/api/`: the classes and methods of each module, their contracts and examples.
+- A TXT book in UTF-16 or UTF-32 with a byte order mark is read correctly.
 
 ## 0.1.0 (2026-12-23)
 

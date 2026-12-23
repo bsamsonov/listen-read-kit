@@ -65,8 +65,11 @@ final class TxtBook {
     }
 
     private static String decode(byte[] bytes) {
-        int bom = bytes.length >= 3 && bytes[0] == (byte) 0xef && bytes[1] == (byte) 0xbb
-                && bytes[2] == (byte) 0xbf ? 3 : 0;
+        Books.Encoding marked = Books.unicodePrefix(bytes);
+        int bom = marked.bom();
+        // Only a mark selects UTF-16 or UTF-32: a text which begins with '<' and a zero byte is no evidence here.
+        if (bom > 0 && !marked.charset().equals(StandardCharsets.UTF_8))
+            return new String(bytes, bom, bytes.length - bom, marked.charset());
         try {
             return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, bom, bytes.length - bom))
                     .toString();

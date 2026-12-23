@@ -84,10 +84,10 @@ A title is empty when the book has none. There is no fallback to the file name, 
 | Format | How the encoding is chosen |
 |---|---|
 | FB2, HTML, XML documents of an EPUB | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-16 recognised by its `<`; else the encoding of the XML declaration; else, for HTML, `<meta charset=...>`; else UTF-8 |
-| TXT | UTF-8, with or without a mark. If the file is not valid UTF-8, the whole file is read as windows-1251 |
+| TXT | A byte order mark (UTF-8, UTF-16, UTF-32); else UTF-8. A file without a UTF-16 or UTF-32 mark which is not valid UTF-8 is read as windows-1251 |
 | Names inside a ZIP | UTF-8, else CP866 |
 
-UTF-16 plain text is not supported. HTML and FB2 in a legacy encoding that do not declare it are decoded as UTF-8, and the letters are lost.
+UTF-16 and UTF-32 plain text without a byte order mark is not supported. HTML and FB2 in a legacy encoding that do not declare it are decoded as UTF-8, and the letters are lost.
 
 ## Size limits
 
