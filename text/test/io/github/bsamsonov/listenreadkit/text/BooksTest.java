@@ -195,6 +195,20 @@ final class BooksTest {
         // Page breaks and a few control characters are met in old plain texts
         String old = "A line of an old text.\r\n\f\tAnother line.\u001A ".repeat(20);
         if (texts(open(old.getBytes(StandardCharsets.US_ASCII), "x.txt")).isEmpty()) throw new AssertionError("An old text is refused");
+        // Short lines which end with a vertical tab
+        eq("Short verse", texts(open("Short verse\u000B".repeat(100).getBytes(StandardCharsets.US_ASCII), "x.txt")).get(0));
+        // Something like a tag is met in noise by chance
+        for (int seed = 0; seed < 20; seed++) {
+            byte[] bytes = new byte[4096];
+            new java.util.Random(seed).nextBytes(bytes);
+            System.arraycopy("<b>".getBytes(StandardCharsets.US_ASCII), 0, bytes, 100, 3);
+            try {
+                open(bytes, "book.html");
+            } catch (IOException expected) {
+                continue;
+            }
+            throw new AssertionError("Noise is read as a web page, seed " + seed);
+        }
     }
 
     private static void loneHtml() throws IOException {

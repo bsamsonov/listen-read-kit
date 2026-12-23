@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.2.1 (2026-12-23)
+
+- An old plain text whose lines end with a vertical tab opens again. A damaged file named `.html` is refused, also when
+  its bytes happen to look like a tag.
+
 ## 0.2.0 (2026-12-23)
 
 - `core.BookList`: the search and the sort orders of a list of books.

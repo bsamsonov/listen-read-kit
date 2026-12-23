@@ -174,7 +174,7 @@ public final class Books {
         if (FB2.matcher(start).find()) return Format.FB2;
         if (HTML.matcher(start).find() || HTML_DOCTYPE.matcher(start).find()) return Format.HTML;
         String name = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
-        if ((name.endsWith(".htm") || name.endsWith(".html")) && TAG.matcher(start).find()) return Format.HTML;
+        if ((name.endsWith(".htm") || name.endsWith(".html")) && TAG.matcher(start).find() && !binary(prefix)) return Format.HTML;
         return Format.TXT;
     }
 
@@ -184,7 +184,7 @@ public final class Books {
         int zeros = 0, controls = 0;
         for (byte b : prefix) {
             if (b == 0) zeros++;
-            else if (b > 0 && b < ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f') controls++;
+            else if (b > 0 && b < ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f' && b != 0x0B) controls++;
         }
         return zeros * 100 > prefix.length || controls * 20 > prefix.length;   // a tenth in packed or damaged data
     }
