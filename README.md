@@ -92,9 +92,9 @@ empty translation. An unknown phrase cannot be saved until it has a translation.
 **Translate phrase** and **Translate sentence** open the Google Translate app, or its website if the
 app is unavailable. External translations do not populate the card.
 
-The Translation settings section shows the dictionary language row when a catalog is available.
-Without a catalog or additional translation controls the section is hidden. Existing translator
-preferences are left intact.
+The Translation settings section appears when the `sections()` of the host include
+`SettingsSections.Section.TRANSLATOR`. It shows the dictionary language row when a catalog is available,
+and the additional controls of `translationSettings()`. Without both the section is hidden.
 
 `WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
 ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
@@ -119,7 +119,16 @@ activity and a settings activity. `bash test.sh` compiles it against the public 
 | Package `assets/dict.tsv` (see Dictionary) | The card shows an error instead of senses |
 
 The card looks for AnkiDroid itself. `WordCard.prepare(context)` unpacks the dictionary before the first tap.
-`Words.next`, `Words.heard` and `Words.range` give the `Words` to open the card with.
+`Words.next`, `Words.heard` and `Words.range` give the `Words` for `card.open(words, source)`;
+`source` is saved with the word.
+
+For the settings screen, extend `ui.SettingsActivity`, implement `sections()`, `textSizeSp()`, `setTextSizeSp(float)`
+and `wordCardConfig()`, and declare the subclass in the manifest. Other activities extend `ui.ThemedActivity` and
+call `if (themeOverrideChanged()) recreate();` in `onResume()`: on Android 10 and 11 they do not follow a change of
+the theme in the settings without it.
+
+The `text` module reads a book with `Books.open(file)` or `Books.open(stream, fileName)`, and only its title and authors
+with `Books.metadata(stream, fileName)`; the caller closes the stream.
 
 ## Data the kit keeps
 
@@ -142,7 +151,11 @@ same language: its row is not added again, an empty translation is filled in, an
 Rows with other numbers of columns are not read, so columns cannot be added or moved.
 
 After each save the file is copied to Downloads under the export name of the configuration, and the
-earlier copies made by the app (also `name (1).tsv`) are removed.
+earlier copies made by this installation of the app (also `name (1).tsv`) are removed. Copies that were renamed
+or moved, and those of an earlier installation, are left.
+
+The no-backup directory of the app holds `dict.tsv`, unpacked from the assets, and the downloaded dictionaries:
+`dicts/en-<lang>.tsv` with `dicts/en-<lang>.info`. They can be made again and are not part of a backup.
 
 Anki note types are named by `modelName` for Russian and `modelName (German)` and the like for other
 languages; default decks follow the same rule with `defaultDeck`. The fields are `Word`, `IPA`, `Translation`,
@@ -158,7 +171,7 @@ of compatibility:
 
 - `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
   `DictStore`, `DictVersion`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
-  `WordActions`, `WordsTsv`.
+  `Whitespace`, `WordActions`, `WordsTsv`.
 
 Before 1.0 a minor version may change the API, a patch version may not.
 
