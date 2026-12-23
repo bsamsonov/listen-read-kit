@@ -332,7 +332,8 @@ Keep your own values in your own preferences.
 ## ThemedActivity
 
 The base class of activities that follow the Day / Night choice of the settings. Without a choice they follow the system.
-The choice is the key `night` of the preferences of the kit.
+The choice is the key `night` of the preferences of the kit. On Android 12 and later `onCreate` gives a stored choice
+to the system again, once per process: the mode of an app does not move with a backup to a new phone.
 
 | Member | Behavior |
 |---|---|

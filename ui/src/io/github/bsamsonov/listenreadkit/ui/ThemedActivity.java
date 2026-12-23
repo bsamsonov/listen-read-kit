@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.os.Bundle;
 
 /** Per-app appearance, following the system until the reader chooses Day or Night. */
 public class ThemedActivity extends Activity {
     private static final String PREF_NIGHT = "night";
+    private static boolean restored;
     private Boolean appliedNight;
 
     @Override protected void attachBaseContext(Context base) {
@@ -18,6 +20,23 @@ public class ThemedActivity extends Activity {
         over.fontScale = 0;
         over.uiMode = appliedNight ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
         applyOverrideConfiguration(over);
+    }
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        if (!Compat.hasAppNightMode()) return;
+        Boolean night = toRestore(settings(this));
+        if (night != null) Compat.setAppNightMode(this, night);
+    }
+
+    /**
+     * The choice to give to the system again, which does not move with a backup to a new phone. Once per process, so
+     * that the screen built anew cannot start over; null if the reader has made no choice.
+     */
+    static Boolean toRestore(SharedPreferences p) {
+        if (restored) return null;
+        restored = true;
+        return p.contains(PREF_NIGHT) ? Boolean.valueOf(p.getBoolean(PREF_NIGHT, false)) : null;
     }
 
     private static SharedPreferences settings(Context c) {

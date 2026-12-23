@@ -12,6 +12,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
   name. Templates left unwritten by a failed creation are written again. A changed note type gives the new
   `AnkiResult.NOTE_TYPE_CHANGED`, and the card names the type and says what to do. A `switch` expression over
   `AnkiResult` without `default` needs the new case.
+- Android 12 and later: a saved Day or Night choice, restored with a backup on a new phone, is applied again.
 
 ## 0.1.2 (2026-12-23)
 
