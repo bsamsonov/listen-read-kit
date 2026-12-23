@@ -31,6 +31,9 @@ public final class ReadingActivity extends ThemedActivity {
             .closeLabel(android.R.string.ok)
             .build();
 
+    /** With less height than this, dp, the reader types a translation in a card which has all the room. */
+    private static final int LOW_ROOM = 480;
+
     private TextView text;
     private WordCard card;
     private BackgroundColorSpan mark;
@@ -57,7 +60,16 @@ public final class ReadingActivity extends ThemedActivity {
         scroll.addView(text);
 
         card = new WordCard(this, this::unmark, CARD);
-        LinearLayout column = new LinearLayout(this);
+        LinearLayout column = new LinearLayout(this) {
+            @Override protected void onMeasure(int width, int height) {
+                // The padding has the system bars and the keyboard: setFitsSystemWindows
+                int room = MeasureSpec.getSize(height) - getPaddingTop() - getPaddingBottom();
+                int above = card.setLowRoom(room < Ui.dp(getContext(), LOW_ROOM)) ? GONE : VISIBLE;
+                settings.setVisibility(above);
+                scroll.setVisibility(above);
+                super.onMeasure(width, height);
+            }
+        };
         column.setOrientation(LinearLayout.VERTICAL);
         column.setFitsSystemWindows(true);
         column.setBackgroundColor(getColor(R.color.kit_background));

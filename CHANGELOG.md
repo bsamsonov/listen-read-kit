@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## Unreleased
+
+No change in the signatures of the API.
+
+- `docs/api/signatures.txt` lists the public API, and the tests compare it with the code. Internal classes are marked
+  `@Internal`; `tools/check_internal.py` finds their uses in an app.
+- `docs/getting-started.md`: from an empty folder to the card of a tapped word. `example/build.sh` builds an APK.
+- The documentation describes `WordCard.setLowRoom`, the theme an app needs and the members of `BookListView`; the example
+  gives the card more room while a translation is typed.
+- The examples of `docs/api` are whole files in `docs/api/examples`; the tests compile and run them. The example which sent the
+  words file to AnkiDroid is gone: it used internal classes.
+
 ## 0.2.1 (2026-12-23)
 
 - An old plain text whose lines end with a vertical tab opens again. A damaged file named `.html` is refused, also when

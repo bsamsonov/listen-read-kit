@@ -36,6 +36,7 @@ for example a weight. `buttons` wants `WRAP_CONTENT`.
 | `open(Words w, String source)` | Shows the card for `w`, replacing the current one. `source` is saved with the word; pass an empty string if there is none |
 | `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
 | `isOpen()` | Whether the card is visible |
+| `setLowRoom(boolean)` | Tells the card that little height is left. `true` means: give the card the room of everything above it. See [The keyboard](#the-keyboard) |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
 | `onDestroy()` | Stores the typed translation, dismisses the delete dialog, cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
@@ -51,6 +52,31 @@ for example a weight. `buttons` wants `WRAP_CONTENT`.
 `Words` comes from `core`. Its `start` and `end` are indexes of the Java string (UTF-16 code units), `end` is exclusive.
 The card marks nothing in your text: highlight the word yourself and remove the mark in `onClosed`.
 The sentence saved as the example, and sent to the source, is `Words.sentence()` cut from the same string.
+
+### The keyboard
+
+The Own translation field needs the keyboard, which leaves little of the screen. The card cannot take the room of
+your views, so the host does it:
+
+1. Give the activity `android:windowSoftInputMode="adjustResize"`, and the layout `setFitsSystemWindows(true)`. On Android 15
+   the layout then keeps its height and gets the keyboard as bottom padding, so subtract the padding.
+2. In `onMeasure` of the layout, before `super.onMeasure`, call `setLowRoom(low)`. `low` is your decision:
+   the example takes less than 480 dp.
+3. When it returns `true`, hide everything above the card; when `false`, show it. It is `true` only while the field is open and `low` is
+   `true`. The card hides and shows the row of translation buttons itself.
+
+```java
+@Override protected void onMeasure(int width, int height) {
+    // The padding has the system bars and the keyboard: setFitsSystemWindows
+    int room = MeasureSpec.getSize(height) - getPaddingTop() - getPaddingBottom();
+    int above = card.setLowRoom(room < Ui.dp(getContext(), LOW_ROOM)) ? GONE : VISIBLE;
+    settings.setVisibility(above);
+    scroll.setVisibility(above);
+    super.onMeasure(width, height);
+}
+```
+
+Without this the field works, but on a small screen little of it is seen while typing.
 
 ### What the reader sees
 
@@ -238,6 +264,7 @@ The full activity also forwards `onStart`, `onStop`, the permission result and B
 ## SettingsActivity
 
 An abstract `ThemedActivity` with a header, a scrolling column and the sections you choose. Declare your subclass in the manifest.
+It removes the title bar and keeps clear of the system bars itself, and so does `LanguageActivity`.
 Do not call `setContentView`; the base class builds the screen in `onCreate`.
 
 ### Methods to implement and hooks
@@ -356,15 +383,30 @@ to the system again, once per process: the mode of an app does not move with a b
 | `chosenNight(Context)` | Protected, static. The choice that the activity applies itself; `null` on Android 12 and later |
 | `isNight(Configuration)` | Public, static. Whether the configuration is in night mode |
 
+Give the application a platform theme with a day and a night side, such as `@android:style/Theme.DeviceDefault.DayNight`: the
+dialogs and the text fields take their colors from it. The kit does not use AppCompat or Material themes.
+
 The class overrides `attachBaseContext`. If you override it too, call `super`.
 On Android 12 and later the system applies the mode to the whole app.
 
 ## BookListView
 
 A vertical layout with a header, the folder of the books, a search, a message and the books. The app supplies the
-books as `Row(title, details, state, current)` in the order to show, and searches and sorts them itself, see
-`core.BookList`. `addAction` adds an icon to the header, `setSort` the sort menu, `onQuery` and `onOpen` report
-typing and taps, `addAboveList` puts a view of the app over the list.
+books in the order to show, and searches and sorts them itself, see [`BookList`](core.md#booklist). Use it on the main thread.
+
+| Member | Behavior |
+|---|---|
+| `BookListView(Context, int title, Runnable back)` | `title` is a string resource. No Back button if `back` is `null` |
+| `Row(title, details, state, current)` | The three lines of a book. An empty line takes no room, `null` is not allowed. `current` highlights the book |
+| `setRows(List<Row>)` | Replaces the books |
+| `onOpen(IntConsumer)` | A tap on a book, with its index in the rows |
+| `query()`, `onQuery(Runnable)` | The text of the search as typed, and its changes. Filter the books and call `setRows` |
+| `setSort(offered, selected, changed)` | The sort menu. `changed` gets another order after a tap in the menu: sort the books and call `setRows`. The view does not store the choice |
+| `setFolder(String text, String note)` | The line under the header, with the sort order after `text`, and a note under it. Either may be empty |
+| `setMessage(CharSequence)` | A message above the books. Empty hides it |
+| `setSearchable(boolean)` | `false` hides the search and the sort button, for a list without books |
+| `addAction(int icon, int description, Runnable)` | Adds an icon to the header and returns its view |
+| `addAboveList(View, LayoutParams)` | Puts a view of the app between the message and the books |
 
 ## Ui
 

@@ -334,7 +334,8 @@ return SettingsSections.of(SettingsSections.Section.APPEARANCE, SettingsSections
 
 | Member | Behavior |
 |---|---|
-| `Sort` | The orders a list of books can offer. `Sort.of(saved, other)` reads the `name()` kept in the settings |
+| `Sort` | The orders a list of books can offer: `NEW` (never opened first, then the last opened), `OPENED` (the last opened first), `TITLE`, `AUTHOR`, `FOLDER`, `ADDED`. The app sorts, the names are only for the menu and the settings |
+| `Sort.of(saved, other)` | The order whose `name()` was kept in the settings; `other` for `null` or an unknown name |
 | `names()` | A comparator of names by the rules of the language: numbers by value, without case, empty and `null` last. Not thread safe, take a new one |
 | `visible(books, query, text, current, order)` | The books whose text has every word of the query, the current one first |
 
@@ -345,9 +346,5 @@ The methods of `TargetLang` keep no state. `deck` reads the map you pass to it.
 
 ## Internal classes
 
-These classes are public only for other modules of the kit and are not part of the API:
-`AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`, `DictStore`, `DictVersion`,
-`EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`, `Whitespace`, `WordActions`,
-`WordsTsv`. The same applies to their nested types, such as `DictException.Cancelled`, `DictException.Corrupt`,
-`DictException.Network`, `DictException.NoSpace`, `WordActions.Counts`, `WordsTsv.Outcome`, `WordsTsv.Rows` and
-`WordsTsv.Saved`. See [Public API and versions](../../README.md#public-api-and-versions).
+The classes marked `@Internal` are public only for the other modules of the kit and are not part of the API, their nested
+types included. The list is in [Public API and versions](../../README.md#public-api-and-versions).

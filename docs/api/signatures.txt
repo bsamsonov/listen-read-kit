@@ -1,0 +1,392 @@
+# The public API of the kit, written by "bash test.sh --update-api". Do not edit.
+
+public final class io.github.bsamsonov.listenreadkit.anki.AnkiDroid
+    public static final String PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
+    public AnkiDroid(android.content.Context, String, String, String)
+    public AnkiDroid(android.content.Context, String, String, String, String)
+    public io.github.bsamsonov.listenreadkit.core.AnkiResult add(io.github.bsamsonov.listenreadkit.core.Card)
+    public static boolean hasPermission(android.content.Context)
+    public static boolean isAvailable(android.content.Context)
+
+public enum io.github.bsamsonov.listenreadkit.core.AnkiResult
+    ADDED
+    DUPLICATE
+    NO_ANKIDROID
+    NO_PERMISSION
+    FAILED
+    NOTE_TYPE_CHANGED
+
+public final class io.github.bsamsonov.listenreadkit.core.BookList
+    public static java.util.Comparator<String> names()
+    public static <B> java.util.List<B> visible(java.util.List<B>, String, java.util.function.Function<B, String>, java.util.function.Predicate<B>, java.util.Comparator<B>)
+
+public enum io.github.bsamsonov.listenreadkit.core.BookList.Sort
+    NEW
+    OPENED
+    TITLE
+    AUTHOR
+    FOLDER
+    ADDED
+    public static io.github.bsamsonov.listenreadkit.core.BookList.Sort of(String, io.github.bsamsonov.listenreadkit.core.BookList.Sort)
+
+public final class io.github.bsamsonov.listenreadkit.core.Card
+    public final String example
+    public final String ipa
+    public final String lang
+    public final String source
+    public final String translation
+    public final String word
+    public Card(String, String, String, String, String)
+    public Card(String, String, String, String, String, String)
+
+public final class io.github.bsamsonov.listenreadkit.core.OwnTranslations
+    public OwnTranslations(java.io.File)
+    public io.github.bsamsonov.listenreadkit.core.WordDict.Entry find(String, String) throws java.io.IOException
+    public boolean put(String, String, String, java.time.LocalDate) throws java.io.IOException
+    public void remove(String, String) throws java.io.IOException
+
+public final class io.github.bsamsonov.listenreadkit.core.SettingsSections
+    public static io.github.bsamsonov.listenreadkit.core.SettingsSections of(io.github.bsamsonov.listenreadkit.core.SettingsSections.Section...)
+    public java.util.List<io.github.bsamsonov.listenreadkit.core.SettingsSections.Section> visible()
+
+public enum io.github.bsamsonov.listenreadkit.core.SettingsSections.Section
+    APPEARANCE
+    CUSTOM
+    TRANSLATOR
+    ANKI
+
+public final class io.github.bsamsonov.listenreadkit.core.TargetLang
+    public static final String BUILT_IN = "ru"
+    public static final String BUILT_IN_NAME = "\u0420\u0443\u0441\u0441\u043a\u0438\u0439"
+    public static final String PREF = "dict_lang"
+    public static final String PREF_DECK = "deck"
+    public static String deck(java.util.Map<String, ?>, String, String)
+    public static String deckKey(String)
+    public static String defaultDeck(String, String)
+    public static String english(String)
+    public static boolean isBuiltIn(String)
+    public static boolean isDeckKey(String)
+    public static String model(String, String)
+    public static String suggested(java.util.List<String>, java.util.Collection<String>)
+    public static String[] templates(String)
+
+public final class io.github.bsamsonov.listenreadkit.core.WordDict
+    public WordDict(java.io.File) throws java.io.IOException
+    public WordDict(java.io.File, String) throws java.io.IOException
+    public java.util.List<io.github.bsamsonov.listenreadkit.core.WordDict.Entry> lookup(String) throws java.io.IOException
+    public java.util.List<io.github.bsamsonov.listenreadkit.core.WordDict.Entry> lookup(String, boolean) throws java.io.IOException
+    public static io.github.bsamsonov.listenreadkit.core.WordDict.Entry translated(String, String)
+
+public static final class io.github.bsamsonov.listenreadkit.core.WordDict.Entry
+    public final String headword
+    public final java.util.List<io.github.bsamsonov.listenreadkit.core.WordDict.Sense> senses
+    public Entry(String, java.util.List<io.github.bsamsonov.listenreadkit.core.WordDict.Sense>)
+
+public static final class io.github.bsamsonov.listenreadkit.core.WordDict.Sense
+    public final String gloss
+    public final String pos
+    public final String translations
+    public Sense(String, String, String)
+
+public final class io.github.bsamsonov.listenreadkit.core.Words
+    public static final java.util.regex.Pattern ABBREVIATION
+    public final int end
+    public final int start
+    public final String text
+    public static boolean canTranslate(String, String)
+    public java.util.List<String> expressions()
+    public static io.github.bsamsonov.listenreadkit.core.Words heard(String, int)
+    public io.github.bsamsonov.listenreadkit.core.Words in(String)
+    public static boolean isEnglish(String)
+    public boolean isName()
+    public boolean isPhrase()
+    public static io.github.bsamsonov.listenreadkit.core.Words next(String, int)
+    public static io.github.bsamsonov.listenreadkit.core.Words range(String, int, int)
+    public int[] sentence()
+    public String word()
+
+public final class io.github.bsamsonov.listenreadkit.text.Block
+    public static final int BOLD = 1
+    public static final int CITE = 5
+    public static final int EMPTY = 6
+    public static final int EPIGRAPH = 4
+    public static final int HEADING = 1
+    public static final int ITALIC = 2
+    public static final int PARAGRAPH = 0
+    public static final int POEM = 3
+    public static final int SUBTITLE = 2
+    public final int kind
+    public final int level
+    public final String text
+    public Block(int, int, String, int[])
+    public int[] styles()
+
+public final class io.github.bsamsonov.listenreadkit.text.Book
+    public final String author
+    public final java.util.List<io.github.bsamsonov.listenreadkit.text.Block> blocks
+    public final String lang
+    public final String title
+    public final java.util.List<io.github.bsamsonov.listenreadkit.text.TocEntry> toc
+    public Book(String, String, String, java.util.List<io.github.bsamsonov.listenreadkit.text.Block>, java.util.List<io.github.bsamsonov.listenreadkit.text.TocEntry>)
+
+public final class io.github.bsamsonov.listenreadkit.text.Books
+    public static io.github.bsamsonov.listenreadkit.text.Books.Metadata metadata(java.io.InputStream, String) throws java.io.IOException
+    public static io.github.bsamsonov.listenreadkit.text.Book open(java.io.File) throws java.io.IOException
+    public static io.github.bsamsonov.listenreadkit.text.Book open(java.io.InputStream, String) throws java.io.IOException
+    public static boolean supported(String)
+
+public record io.github.bsamsonov.listenreadkit.text.Books.Metadata(String title, String author)
+
+public final class io.github.bsamsonov.listenreadkit.text.Markup
+    public static boolean isSpace(char)
+
+public final class io.github.bsamsonov.listenreadkit.text.TocEntry
+    public final int block
+    public final int level
+    public final String title
+    public TocEntry(String, int, int)
+
+public final class io.github.bsamsonov.listenreadkit.text.TocTree
+    public final io.github.bsamsonov.listenreadkit.text.TocTree.Node current
+    public TocTree(java.util.List<io.github.bsamsonov.listenreadkit.text.TocEntry>, int)
+    public void toggle(io.github.bsamsonov.listenreadkit.text.TocTree.Node)
+    public java.util.List<io.github.bsamsonov.listenreadkit.text.TocTree.Node> visible()
+
+public static final class io.github.bsamsonov.listenreadkit.text.TocTree.Node
+    public final int depth
+    public final io.github.bsamsonov.listenreadkit.text.TocEntry entry
+    public boolean expanded
+    public final boolean hasChildren
+    public final io.github.bsamsonov.listenreadkit.text.TocTree.Node parent
+
+public final class io.github.bsamsonov.listenreadkit.ui.BookListView extends android.widget.LinearLayout
+    public BookListView(android.content.Context, int, Runnable)
+    public void addAboveList(android.view.View, android.widget.LinearLayout.LayoutParams)
+    public android.view.View addAction(int, int, Runnable)
+    public void onOpen(java.util.function.IntConsumer)
+    public void onQuery(Runnable)
+    public String query()
+    public void setFolder(String, String)
+    public void setMessage(CharSequence)
+    public void setRows(java.util.List<io.github.bsamsonov.listenreadkit.ui.BookListView.Row>)
+    public void setSearchable(boolean)
+    public void setSort(java.util.List<io.github.bsamsonov.listenreadkit.core.BookList.Sort>, io.github.bsamsonov.listenreadkit.core.BookList.Sort, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.core.BookList.Sort>)
+
+public record io.github.bsamsonov.listenreadkit.ui.BookListView.Row(String title, String details, String state, boolean current)
+
+public final class io.github.bsamsonov.listenreadkit.ui.LanguageActivity extends io.github.bsamsonov.listenreadkit.ui.ThemedActivity
+    public LanguageActivity()
+
+public abstract class io.github.bsamsonov.listenreadkit.ui.SettingsActivity extends io.github.bsamsonov.listenreadkit.ui.ThemedActivity
+    public SettingsActivity()
+    protected void addCustomSection(android.widget.LinearLayout)
+    protected void addFooter(android.widget.LinearLayout)
+    protected void onCreate(android.os.Bundle)
+    protected void onPause()
+    public void onRequestPermissionsResult(int, String[], int[])
+    protected void onResume()
+    public Object onRetainNonConfigurationInstance()
+    protected void onSaveInstanceState(android.os.Bundle)
+    protected void sectionHeading(android.widget.LinearLayout, int)
+    protected abstract io.github.bsamsonov.listenreadkit.core.SettingsSections sections()
+    protected abstract void setTextSizeSp(float)
+    protected android.widget.LinearLayout settingRow(int, android.widget.TextView, Runnable)
+    protected abstract float textSizeSp()
+    protected io.github.bsamsonov.listenreadkit.ui.TranslationSettings translationSettings()
+    protected abstract io.github.bsamsonov.listenreadkit.ui.WordCard.Config wordCardConfig()
+
+public class io.github.bsamsonov.listenreadkit.ui.ThemedActivity extends android.app.Activity
+    public ThemedActivity()
+    protected void attachBaseContext(android.content.Context)
+    protected void chooseTheme(Boolean)
+    protected static Boolean chosenNight(android.content.Context)
+    public static boolean isNight(android.content.res.Configuration)
+    protected void onCreate(android.os.Bundle)
+    protected static Boolean themeChoice(android.content.Context)
+    protected boolean themeOverrideChanged()
+
+public final class io.github.bsamsonov.listenreadkit.ui.TranslationLanguage
+    public static boolean canChoose(android.content.Context)
+    public static String name(android.content.Context)
+    public static String offer(android.content.Context)
+    public static android.content.Intent screen(android.content.Context)
+
+public interface io.github.bsamsonov.listenreadkit.ui.TranslationSettings
+    public abstract android.view.View create(android.app.Activity, android.content.SharedPreferences, io.github.bsamsonov.listenreadkit.ui.TranslationSettings.RowFactory)
+    public abstract void refresh(String)
+
+public interface io.github.bsamsonov.listenreadkit.ui.TranslationSettings.RowFactory
+    public abstract android.view.View create(int, android.widget.TextView, Runnable)
+
+public interface io.github.bsamsonov.listenreadkit.ui.TranslationSource
+    public default void close()
+    public default void destroy()
+    public abstract io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup lookup(io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result>)
+    public default void onStart()
+    public default void onStop()
+    public abstract boolean translate(io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request, Runnable, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result>, java.util.function.Consumer<String>)
+
+public enum io.github.bsamsonov.listenreadkit.ui.TranslationSource.Kind
+    WORD
+    PHRASE
+    SENTENCE
+
+public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup(Runnable cancel, CharSequence loadingMessage)
+
+public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request(String text, String sentence, String lang, io.github.bsamsonov.listenreadkit.ui.TranslationSource.Kind kind)
+
+public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry entry, CharSequence attribution)
+
+public final class io.github.bsamsonov.listenreadkit.ui.Ui
+    public static final int BIG = 64
+    public static final int MAIN = 0
+    public static final int OUTLINE = 3
+    public static final int SECOND = 1
+    public static android.widget.Button bigButton(android.content.Context, boolean)
+    public static android.widget.Button button(android.content.Context, boolean)
+    public static void buzz(android.view.View)
+    public static int dp(android.content.Context, int)
+    public static android.widget.LinearLayout header(android.content.Context, int, Runnable)
+    public static android.widget.ImageButton iconButton(android.content.Context, int, int)
+    public static float pixelsToSp(android.content.Context, float)
+    public static android.graphics.drawable.GradientDrawable rounded(android.content.Context, int, int)
+    public static void scrollbar(android.view.View, int)
+    public static void style(android.widget.Button, int)
+    public static void systemBars(android.view.Window)
+    public static CharSequence withIcon(android.content.Context, int, String)
+
+public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android.widget.LinearLayout
+    public static final String PREFS = "settings"
+    public static final String PREF_DECK = "deck"
+    public static final int REQ_ANKI = 3
+    public static final int TRANSLATION_BAR_HEIGHT = 64
+    public final android.widget.LinearLayout buttons
+    public WordCard(android.app.Activity, Runnable, io.github.bsamsonov.listenreadkit.ui.WordCard.Config)
+    public WordCard(android.app.Activity, Runnable, io.github.bsamsonov.listenreadkit.ui.WordCard.Config, io.github.bsamsonov.listenreadkit.ui.TranslationSource)
+    public void close()
+    public static String deckKey(android.content.Context)
+    public boolean isOpen()
+    public void onDestroy()
+    public void onRequestPermissionsResult(int)
+    public void onStart()
+    public void onStop()
+    public void open(io.github.bsamsonov.listenreadkit.core.Words, String)
+    public static java.io.File ownFile(android.content.Context)
+    public static void prepare(android.content.Context)
+    public boolean setLowRoom(boolean)
+    public static java.io.File wordsFile(android.content.Context)
+
+public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config
+    public static io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder builder()
+    public int closeLabel()
+    public String defaultDeck()
+    public String exportName()
+    public String modelName()
+    public String ownExportName()
+    public String tags()
+
+public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config build()
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder closeLabel(int)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder defaultDeck(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder exportName(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelName(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder ownExportName(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder tags(String)
+
+resources
+    color kit_accent
+    color kit_background
+    color kit_divider
+    color kit_muted
+    color kit_on_accent
+    color kit_selected
+    color kit_surface
+    color kit_text
+    drawable kit_ic_clear
+    drawable kit_ic_folder
+    drawable kit_ic_refresh
+    drawable kit_ic_sort
+    string kit_added
+    string kit_adding
+    string kit_anki_failed
+    string kit_ask_chatgpt
+    string kit_back
+    string kit_chatgpt_prompt
+    string kit_clear
+    string kit_dict_absent
+    string kit_dict_built_in
+    string kit_dict_cancel
+    string kit_dict_delete
+    string kit_dict_download
+    string kit_dict_error_corrupt
+    string kit_dict_error_delete
+    string kit_dict_error_forbidden
+    string kit_dict_error_network
+    string kit_dict_error_save
+    string kit_dict_error_space
+    string kit_dict_installed
+    string kit_dict_loading
+    string kit_dict_loading_file
+    string kit_dict_update
+    string kit_duplicate
+    string kit_file_other
+    string kit_file_same
+    string kit_font_larger
+    string kit_font_sample
+    string kit_font_size
+    string kit_font_size_value
+    string kit_font_smaller
+    string kit_google_translate
+    string kit_language_note
+    string kit_no_ankidroid
+    string kit_no_chatgpt
+    string kit_no_permission
+    string kit_no_translation
+    string kit_no_translator
+    string kit_not_in_anki
+    string kit_not_in_dict
+    string kit_not_saved
+    string kit_note_type_changed
+    string kit_only_file
+    string kit_only_file_inside
+    string kit_own_anki_unchanged
+    string kit_own_delete
+    string kit_own_delete_title
+    string kit_own_duplicate
+    string kit_own_edit
+    string kit_own_translation
+    string kit_search_books
+    string kit_select_phrase_hint
+    string kit_settings
+    string kit_settings_anki
+    string kit_settings_anki_no_access
+    string kit_settings_appearance
+    string kit_settings_deck
+    string kit_settings_deck_required
+    string kit_settings_language
+    string kit_settings_theme
+    string kit_settings_transfer
+    string kit_settings_transfer_about
+    string kit_settings_transfer_failed
+    string kit_settings_transfer_result
+    string kit_settings_transfer_stopped
+    string kit_settings_translation
+    string kit_settings_word_count
+    string kit_settings_word_count_failed
+    string kit_sort
+    string kit_sort_added
+    string kit_sort_author
+    string kit_sort_folder
+    string kit_sort_new
+    string kit_sort_opened
+    string kit_sort_title
+    string kit_theme_day
+    string kit_theme_night
+    string kit_theme_system
+    string kit_to_anki
+    string kit_to_file
+    string kit_translate_phrase
+    string kit_translate_sentence
+    string kit_translate_word
+    string kit_translation_hint

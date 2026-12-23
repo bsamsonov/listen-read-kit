@@ -212,18 +212,9 @@ private static String message(AnkiResult result) {
 
 ### Send the saved words to AnkiDroid
 
-`WordActions.transfer` (see [core.md](core.md)) adds the rows of the words file one by one. It skips rows with a
-blank word or translation. It stops at the first result other than `ADDED` or `DUPLICATE`.
-`KitNames.forCard` is the method shown in the section on `AnkiDroid`. This example also needs `ui`.
-
-```java
-public static WordActions.Counts run(Context context, WordCard.Config config) throws IOException {
-    WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(context)).read();
-    return WordActions.transfer(rows, card -> KitNames.forCard(context, config, card).add(card));
-}
-```
-
-The settings screen of `ui` already offers this transfer.
+The settings screen of `ui` has a button for it, see [SettingsActivity](ui.md#settingsactivity). The classes behind it are
+internal. For a transfer of your own read `words.tsv`, whose format is in
+[Data the kit keeps](../../README.md#data-the-kit-keeps), and call `add` for each row on a background thread.
 
 ## Internal classes
 

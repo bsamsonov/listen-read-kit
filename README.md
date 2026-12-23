@@ -12,7 +12,9 @@ vocabulary cards and AnkiDroid integration. It is built with JDK 17 and the Andr
 
 Packages are named `io.github.bsamsonov.listenreadkit.<module>`.
 
-The classes and methods of each module are described in the [API documentation](docs/api/README.md).
+- [Getting started](docs/getting-started.md): from an empty folder to the card of a tapped word.
+- [API documentation](docs/api/README.md): the classes and methods of each module.
+- [`example/`](example): the smallest app, with its [build script](example/build.sh).
 
 ## Using the kit
 
@@ -46,11 +48,13 @@ SOURCES=(src ../kit/core/src ../kit/text/src ../kit/anki/src ../kit/ui/src)
 Compile `../kit/ui/res` with `aapt2 compile --dir` and include the resulting ZIP alongside
 the app resources in `aapt2 link`. Pass `--extra-packages io.github.bsamsonov.listenreadkit.ui`
 to generate the kit's `R` class. All kit resource names start with `kit_`.
-The Android modules target API 35 and support Android 10 (API 29) and later.
+The Android modules target API 35 and support Android 10 (API 29) and later. [`example/build.sh`](example/build.sh) has
+all the commands from the sources to a signed APK.
 
 ## Dictionary
 
 The English–Russian WikDict data (from Wiktionary via DBnary, CC BY-SA 4.0) is downloaded and converted locally.
+The download is 20 MB and needs `curl`; `dict.tsv` is 10 MB, about 3 MB in the APK.
 The SQLite database and generated TSV are excluded from version control. From the application repository root, run:
 
 ```sh
@@ -105,15 +109,17 @@ device, and only on the user's tap.
 ## Connecting the word card
 
 [`example/`](example) is the smallest app with the card and the settings screen: a manifest, a reading
-activity and a settings activity. `bash test.sh` compiles it against the public API of the kit.
+activity and a settings activity. `bash test.sh` builds it with [`example/build.sh`](example/build.sh).
 
 | The host must | Otherwise |
 |---|---|
-| Build the configuration with `WordCard.Config.builder()`, every value set | `build()` throws `IllegalStateException` |
+| Build the configuration with `WordCard.Config.builder()`, every value set but the optional `ownExportName` | `build()` throws `IllegalStateException` |
 | Put the card into the layout, and `card.buttons` (height `WRAP_CONTENT`) at the bottom of the screen | No save, close or translate buttons |
 | Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed, closed or destroyed, lookups are not cancelled |
 | Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not saved after the answer to the AnkiDroid question |
 | Close an open card on Back | Back leaves the screen |
+| Set `android:windowSoftInputMode="adjustResize"` and call `setLowRoom` from the layout, see [The keyboard](docs/api/ui.md#the-keyboard) | While a translation is typed, little of the card is seen on a small screen |
+| Use a platform theme such as `@android:style/Theme.DeviceDefault.DayNight` | Dialogs and text fields do not match the day or night colors of the kit |
 | Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
 | Declare `<queries>` with the provider `com.ichi2.anki.flashcards` | On Android 11 and later AnkiDroid is not seen: words go to the file only |
 | Declare `android.permission.INTERNET` | Dictionaries of other languages cannot be downloaded |
@@ -145,7 +151,7 @@ The preferences file `settings` (`WordCard.PREFS`):
 | `dict_lang` | The chosen language of the translations; absent: `ru` |
 | `dict` | When the app was installed or updated, as of the last unpacking of `dict.tsv` |
 
-The preferences file `listen_read_kit_anki` has one key, `unfinished_note_type`: the id of a note type whose
+The preferences file `listen_read_kit_anki` has a key `unfinished_note_type_<id>` for each note type whose
 templates could not be written. It is there only until they are.
 
 `words.tsv` in the external files directory of the app is UTF-8, separated by tabs, with the header
@@ -172,14 +178,31 @@ The built-in language is Russian: it needs no download and its names have no suf
 
 ## Public API and versions
 
-Classes that are public only because another module of the kit uses them are internal, with no promise
-of compatibility:
+The public API is what [docs/api/signatures.txt](docs/api/signatures.txt) lists: the public and protected members of the
+classes, and the names of the resources. A test compares it with the code. To see what changed in the API between two versions:
+
+```sh
+git -C kit diff <old tag> <new tag> -- docs/api/signatures.txt   # versions after 0.2.1 have the file
+```
+
+Classes marked `@Internal` are public only because another module of the kit uses them. They may change or go in any version:
 
 - `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
   `DictStore`, `DictVersion`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
   `Whitespace`, `WordActions`, `WordsTsv`.
 
-Before 1.0 a minor version may change the API, a patch version may not.
+`python3 kit/tools/check_internal.py app/src` finds the uses of these classes in your app.
+
+| | Patch version, 0.3.1 | Minor version before 1.0, 0.4.0 |
+|---|---|---|
+| Signatures | Do not change | May change; the changelog says what to do |
+| Behavior in `docs/api` | Only corrections of errors | May change; in the changelog |
+| Behavior called "currently" there, and internal classes | May change | May change |
+| Data of installed apps, see above | Stays readable | Stays readable |
+
+What is to be removed or renamed is first marked `@Deprecated`, with its replacement in the comment and in the changelog,
+and goes no earlier than in the next minor version. New constants of an enum may appear in a minor version, so give a
+`switch` a `default`.
 
 Every version has a tag, `v0.1.0` and so on, and stays available: version tags are not moved or deleted, and the history of
 `main` is not rewritten. Between versions `main` may change in any way, so take a version. The `dicts` tag holds the

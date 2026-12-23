@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # JVM and dictionary tests, plus Android compilation when the SDK is installed.
+#   bash test.sh                the tests
+#   bash test.sh --update-api   the same, and docs/api/signatures.txt is written anew after a change of the public API
 set -euo pipefail
 cd "$(dirname "$0")"
 if grep -RnE --include='*.java' '^[[:space:]]*import[[:space:]]+(static[[:space:]]+)?android' core text; then
@@ -43,13 +45,37 @@ javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "$PLATFORM" -d bui
     $(find core/src text/src anki/src ui/src build/android/gen -name '*.java')
 echo "Android compilation (API 35): OK"
 
-# The example app sees only the public API of the compiled kit.
-"$BT/aapt2" link -o build/android/example.apk -I "$PLATFORM" --manifest example/AndroidManifest.xml \
-    --min-sdk-version 29 --target-sdk-version 35 build/android/kit-res.zip
-mkdir -p build/android/example
+# The public API is the one in docs/api/signatures.txt.
+rm -rf build/tools && mkdir -p build/tools
+javac --release 17 -d build/tools tools/ApiSnapshot.java
+javac --release 17 -Xlint:-options -encoding UTF-8 -proc:only -processorpath build/tools -processor ApiSnapshot \
+    -Aout=build/signatures.txt -classpath "$PLATFORM" $(find core/src text/src anki/src ui/src build/android/gen -name '*.java')
+if [ "${1:-}" = --update-api ]; then
+    cp build/signatures.txt docs/api/signatures.txt
+elif ! diff -u docs/api/signatures.txt build/signatures.txt; then
+    echo "Error: the public API has changed. If that is intended, run \"bash test.sh --update-api\", describe the change in" >&2
+    echo "docs/api and CHANGELOG.md, and take a new minor version. A class for the kit only is marked @Internal." >&2
+    exit 1
+fi
+echo "Public API: OK"
+
+# The example app and the examples of docs/api see only the public API of the compiled kit.
+mkdir -p build/android/example build/android/docs build/android/assets
 javac --release 17 -Xlint:-options -encoding UTF-8 -classpath "build/android/classes:$PLATFORM" -d build/android/example \
     $(find example/src -name '*.java')
-echo "Example compilation: OK"
+javac --release 17 -Xlint:-options,-deprecation -encoding UTF-8 -classpath "build/android/classes:$PLATFORM" -d build/android/docs \
+    $(find docs/api/examples -name '*.java')
+for f in $(grep -rl 'void main(' docs/api/examples | sort); do
+    c="docs.${f#docs/api/examples/}"; c="${c%.java}"
+    java -ea -cp "build/android/docs:build/android/classes" "${c//\//.}" > build/android/docs.log 2>&1 \
+        || { cat build/android/docs.log; echo "Error: $f" >&2; exit 1; }
+done
+python3 -B tools/check_internal.py example docs/api/examples
+python3 -B tools/check_docs.py "$PLATFORM"
+printf 'word\n' > build/android/assets/dict.tsv   # its build needs the network; here only the script is tried
+ASSETS="$PWD/build/android/assets" OUT="$PWD/build/android/example-apk" bash example/build.sh > build/android/example.log 2>&1 \
+    || { cat build/android/example.log; exit 1; }
+echo "Examples: OK"
 
 # Android 10 (minSdk): only Compat may use what came later. javac also sees what the dex does not (constants of newer
 # versions are copied into the code), the dex shows what javac takes from the JDK.

@@ -1,0 +1,54 @@
+import unittest
+from pathlib import Path
+
+import check_docs
+import check_internal
+
+SIGNATURES = """# note
+
+public final class io.github.bsamsonov.listenreadkit.core.Card
+    public static final int MAX = 3
+    public final String word
+    public Card(String)
+    public String text(int) throws java.io.IOException
+
+resources
+    color kit_text
+"""
+
+
+class DocsTest(unittest.TestCase):
+    def test_a_block_is_found_whatever_its_indentation(self):
+        text = '```java\nint a;\n\nint b;\n```\n```java\nint b;\nint a;\n```\n```sh\nls\n```\n'
+        self.assertEqual(['int b;'], check_docs.loose_blocks(text, ['class A {\n    int a;\n    int b;\n}']))
+
+    def test_names_of_inline_code_only(self):
+        self.assertEqual(['gone'], check_docs.unknown_names('`Card.gone(int)` other\n```java\nmissing();\n```\n', {'Card', 'int'}))
+
+    def test_links(self):
+        file = Path(check_docs.__file__)
+        text = '# One `two`, three\n[a](#one-two-three) [b](#four) [c](check_docs.py) [d](none.md) [e](https://example.com/x)'
+        self.assertEqual(['#four', 'none.md'], check_docs.broken_links(file, text))
+
+    def test_members_without_a_description(self):
+        self.assertEqual(['core.md: Card.MAX', 'core.md: Card.text'],
+                         check_docs.undescribed(SIGNATURES, lambda module: {'Card', 'word'}))
+
+
+class InternalTest(unittest.TestCase):
+    CLASSES = {'Retry': 'io.github.bsamsonov.listenreadkit.core'}
+
+    def test_the_mark_is_found(self):
+        source = '/** Doc. */\n@Internal\npublic final class Retry {\n    public static class Inner {}\n}\n'
+        self.assertEqual(['Retry'], check_internal.INTERNAL.findall(source))
+        self.assertEqual([], check_internal.INTERNAL.findall('public final class Card {}'))
+
+    def test_imports_full_names_and_stars(self):
+        core = 'io.github.bsamsonov.listenreadkit.core.'
+        self.assertEqual([(1, 'Retry')], check_internal.uses(f'import {core}Retry;\nRetry.run();', self.CLASSES))
+        self.assertEqual([(2, 'Retry')], check_internal.uses(f'import {core}*;\nRetry.run();\n// Retry', self.CLASSES))
+        self.assertEqual([], check_internal.uses('import com.example.Retry;\nRetry.run();', self.CLASSES))
+
+
+if __name__ == '__main__':
+    unittest.main()
