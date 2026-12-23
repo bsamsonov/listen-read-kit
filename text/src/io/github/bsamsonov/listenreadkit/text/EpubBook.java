@@ -28,13 +28,11 @@ final class EpubBook {
         String opf = packagePath(zip);
         Package info = new Package(meta);
         parse(zip, opf, false, info);
-        if (meta && !info.lang.isEmpty()) {
-            return new Book(info.title, String.join(", ", info.authors), info.lang, List.of(), List.of());
-        }
+        if (meta) return new Book(info.title, String.join(", ", info.authors), info.lang, List.of(), List.of());
 
-        List<Block> blocks = meta ? null : new ArrayList<>();
+        List<Block> blocks = new ArrayList<>();
         Map<String, HtmlBook> chapters = new HashMap<>();
-        boolean cyrillic = false;
+        Books.Letters letters = new Books.Letters();
         for (String id : info.spine) {
             Item item = info.manifest.get(id);
             if (item == null) continue;
@@ -42,14 +40,11 @@ final class EpubBook {
             ZipEntry entry = path == null ? null : zip.getEntry(path);
             if (entry == null || entry.isDirectory()) continue;
             try (InputStream in = zip.getInputStream(entry)) {
-                HtmlBook chapter = HtmlBook.chapter(in, blocks);
-                cyrillic |= chapter.cyrillic;
-                if (!meta) chapters.putIfAbsent(path, chapter);
-                if (meta && cyrillic) break;
+                HtmlBook chapter = HtmlBook.chapter(in, blocks, info.lang.isEmpty() ? letters : null);
+                chapters.putIfAbsent(path, chapter);
             }
         }
-        String lang = Books.language(info.lang, cyrillic);
-        if (meta) return new Book(info.title, String.join(", ", info.authors), lang, List.of(), List.of());
+        String lang = Books.language(info.lang, letters);
 
         List<TocEntry> toc = new ArrayList<>();
         if (info.nav != null) {
@@ -204,7 +199,7 @@ final class EpubBook {
         }
 
         @Override
-        boolean done() { return meta && metadataFinished && !lang.isEmpty(); }
+        boolean done() { return meta && metadataFinished; }
     }
 
     private static boolean hasWord(String value, String word) {

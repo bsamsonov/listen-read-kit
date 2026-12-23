@@ -17,9 +17,10 @@ final class Fb2Book extends Markup.Sink {
     private final ArrayDeque<Integer> containers = new ArrayDeque<>();
     private final Markup.Text paragraph = new Markup.Text();
     private final Markup.Text fieldText = new Markup.Text();
+    private final Books.Letters letters = new Books.Letters();
     private String title = "", lang = "", field = "";
     private String first = "", middle = "", last = "";
-    private boolean inTitleInfo, inAuthor, inBody, inTitle, inSectionTitle, inCell, cyrillic;
+    private boolean inTitleInfo, inAuthor, inBody, inTitle, inSectionTitle, inCell, described;
     private int depth, kind, level, bold, italic, ignored;
 
     private Fb2Book(boolean meta) {
@@ -32,7 +33,7 @@ final class Fb2Book extends Markup.Sink {
         Markup.parse(in, false, book);
         book.flush();
         return new Book(book.title, String.join(", ", book.authors),
-                Books.language(book.lang, book.cyrillic), book.blocks, book.toc);
+                Books.language(book.lang, book.letters), book.blocks, book.toc);
     }
 
     @Override
@@ -175,14 +176,17 @@ final class Fb2Book extends Markup.Sink {
             if (!authorParts.isEmpty()) authors.add(String.join(" ", authorParts));
             inAuthor = false;
         }
-        if (name.equals("title-info")) inTitleInfo = false;
+        if (name.equals("title-info") && inTitleInfo) {
+            inTitleInfo = false;
+            described = true;
+        }
     }
 
     @Override
     void text(String value) {
         if (ignored > 0) return;
         if (inBody) {
-            if (lang.isEmpty() && !cyrillic) cyrillic = Books.hasCyrillic(value);
+            if (!meta && lang.isEmpty()) letters.add(value);
             if (!meta) paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
         } else if (!field.isEmpty()) {
             fieldText.append(value, 0);
@@ -191,7 +195,7 @@ final class Fb2Book extends Markup.Sink {
 
     @Override
     boolean done() {
-        return meta && !inTitleInfo && (!lang.isEmpty() || cyrillic);
+        return meta && !inTitleInfo && (described || inBody);
     }
 
     private void startContainer(int kind) {

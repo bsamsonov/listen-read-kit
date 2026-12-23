@@ -28,7 +28,7 @@ None of them returns `null`.
 
 `fileName` does not select the format. It is used only for the title of a TXT book. The title is the name after the last `/` or `\`, without the extension. A `null` name is accepted and gives an empty TXT title. `open(File)` uses the name of the file.
 
-`Books.Metadata` is a record with `String title()` and `String author()`. Both are non-null and may be empty. Several authors are joined by `", "`. `metadata` does not build blocks. It stops early when the format allows it, but it may read the whole book, for example to look for the authors or the language.
+`Books.Metadata` is a record with `String title()` and `String author()`. Both are non-null and may be empty. Several authors are joined by `", "`. `metadata` does not build blocks. It stops early when the format allows it, but it may read the whole book, for example to look for the authors.
 
 ### Contracts
 
@@ -103,7 +103,7 @@ The module sets no limit on the size of a file, an archive entry or the number o
 | `List<Block> blocks` | The text in reading order; unmodifiable; may be empty |
 | `List<TocEntry> toc` | Unmodifiable; empty when no contents were found |
 
-`lang` is the declared language without the region. When the book declares none, or for TXT, it is `ru` if the text has a Cyrillic letter and `en` otherwise. It is a guess, not a language detector.
+`lang` is the declared language without the region. When the book declares none, or for TXT, it is `ru` if more than half of the letters in the text of the book are Cyrillic and `en` otherwise. It is a guess, not a language detector.
 
 The public constructor `Book(title, author, lang, blocks, toc)` copies both lists. It throws `NullPointerException` for a `null` list or element.
 

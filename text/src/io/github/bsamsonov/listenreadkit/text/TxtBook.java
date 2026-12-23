@@ -25,7 +25,9 @@ final class TxtBook {
         int count;
         while ((count = in.read(buffer)) != -1) bytes.write(buffer, 0, count);
         String text = decode(bytes.toByteArray()).replace("&nbsp;", "\u00a0");
-        String lang = Books.language("", Books.hasCyrillic(text));
+        Books.Letters letters = new Books.Letters();
+        letters.add(text);
+        String lang = Books.language("", letters);
 
         List<Block> blocks = new ArrayList<>();
         Markup.Text paragraph = new Markup.Text();

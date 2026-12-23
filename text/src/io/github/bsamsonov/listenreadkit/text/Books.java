@@ -243,19 +243,29 @@ public final class Books {
         return matcher.find() ? matcher.group().toLowerCase(Locale.ROOT) : "";
     }
 
-    static String language(String declared, boolean cyrillic) {
+    static String language(String declared, Letters letters) {
         String lang = declaredLanguage(declared);
-        return lang.isEmpty() ? (cyrillic ? "ru" : "en") : lang;
+        return lang.isEmpty() ? (letters.mostlyCyrillic() ? "ru" : "en") : lang;
     }
 
-    static boolean hasCyrillic(String text) {
-        for (int at = 0; at < text.length();) {
-            int cp = text.codePointAt(at);
-            if (Character.isLetter(cp) && Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC)
-                return true;
-            at += Character.charCount(cp);
+    /** The letters of a book which declares no language: one Russian note or look-alike letter must not decide it. */
+    static final class Letters {
+        private int all, cyrillic;
+
+        void add(String text) {
+            for (int at = 0; at < text.length();) {
+                int cp = text.codePointAt(at);
+                if (Character.isLetter(cp)) {
+                    all++;
+                    if (Character.UnicodeScript.of(cp) == Character.UnicodeScript.CYRILLIC) cyrillic++;
+                }
+                at += Character.charCount(cp);
+            }
         }
-        return false;
+
+        boolean mostlyCyrillic() {
+            return cyrillic > all - cyrillic;
+        }
     }
 
     static List<TocEntry> headings(List<Block> blocks) {

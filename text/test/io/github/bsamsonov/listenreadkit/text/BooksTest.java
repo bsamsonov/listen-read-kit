@@ -51,6 +51,7 @@ final class BooksTest {
             fb2();
             txt();
             markedTxt();
+            language();
             html();
             System.out.println("BooksTest: ok");
         } catch (Exception | AssertionError error) {
@@ -145,6 +146,40 @@ final class BooksTest {
         // Without a mark nothing changes, even when the bytes look like UTF-16.
         Book unmarked = open("<\0a\0".getBytes(StandardCharsets.US_ASCII), "x.txt");
         eq(List.of("<\0a\0"), texts(unmarked));
+    }
+
+    private static void language() throws IOException {
+        // A Russian note and one look-alike letter (U+0441) in an English book; English words in a Russian one.
+        String english = "The quick brown fox jumps over the lazy dog, \u0441arefully.";
+        String note = "Примечание.";
+        String russian = "Он открыл файл README и прочитал его до конца.";
+        String words = "Unit test, API.";
+        for (String[] sample : new String[][] {
+                {english, note, "en"}, {note, english, "en"}, {russian, words, "ru"}, {words, russian, "ru"},
+                {"1 2 3", "...", "en"}, {"ab", "вг", "en"}}) {
+            String first = sample[0], second = sample[1], lang = sample[2];
+            eq(lang, open((first + "\n" + second).getBytes(StandardCharsets.UTF_8), "x.txt").lang);
+            eq(lang, open(("<html><body><p>" + first + "</p><p>" + second + "</p></body></html>")
+                    .getBytes(StandardCharsets.UTF_8), "x.html").lang);
+            eq(lang, open(("<FictionBook><body><p>" + first + "</p><p>" + second + "</p></body></FictionBook>")
+                    .getBytes(StandardCharsets.UTF_8), "x.fb2").lang);
+            eq(lang, open(epub("", first, second), "x.epub").lang);
+        }
+        // A declared language stands, wherever it is declared.
+        eq("de", open(epub("<dc:language>de</dc:language>", russian, russian), "x.epub").lang);
+        eq("de", open(("<html lang=de><body><p>" + russian + "</p></body></html>")
+                .getBytes(StandardCharsets.UTF_8), "x.html").lang);
+        eq("de", open(("<FictionBook><body><p>" + russian + "</p></body><description><title-info><lang>de</lang>"
+                + "</title-info></description></FictionBook>").getBytes(StandardCharsets.UTF_8), "x.fb2").lang);
+    }
+
+    private static byte[] epub(String declared, String first, String second) throws IOException {
+        return zip("META-INF/container.xml", "<container><rootfiles><rootfile full-path='book.opf'/></rootfiles></container>",
+                "book.opf", "<package><metadata>" + declared + "</metadata><manifest><item id='a' href='a.html'/>"
+                        + "<item id='b' href='b.html'/></manifest><spine><itemref idref='a'/><itemref idref='b'/>"
+                        + "</spine></package>",
+                "a.html", "<html><body><p>" + first + "</p></body></html>",
+                "b.html", "<html><body><p>" + second + "</p></body></html>");
     }
 
     private static void html() throws IOException {

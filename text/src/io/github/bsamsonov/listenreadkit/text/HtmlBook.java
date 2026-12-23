@@ -21,7 +21,7 @@ final class HtmlBook extends Markup.Sink {
     final Map<String, Integer> anchors = new HashMap<>();
     final int firstBlock;
     int afterLastBlock;
-    boolean cyrillic;
+    private final Books.Letters letters;   // null: the language is not wanted
     private String lang = "";
     private final List<Block> blocks;
     private final boolean standalone;
@@ -34,7 +34,8 @@ final class HtmlBook extends Markup.Sink {
     private int bold, italic;
     private boolean inHead, inTitle, bodyStarted;
 
-    private HtmlBook(List<Block> blocks, boolean standalone) {
+    private HtmlBook(List<Block> blocks, boolean standalone, Books.Letters letters) {
+        this.letters = letters;
         this.blocks = blocks;
         this.standalone = standalone;
         firstBlock = blocks == null ? 0 : blocks.size();
@@ -43,19 +44,22 @@ final class HtmlBook extends Markup.Sink {
 
     static Book read(Reader in, boolean meta) throws IOException {
         List<Block> blocks = meta ? null : new ArrayList<>();
-        HtmlBook html = parse(in, blocks, true);
-        String title = html.title.value(), lang = Books.language(html.lang, html.cyrillic);
-        if (meta) return new Book(title, "", lang, List.of(), List.of());
+        Books.Letters letters = new Books.Letters();
+        HtmlBook html = parse(in, blocks, true, meta ? null : letters);
+        String title = html.title.value();
+        if (meta) return new Book(title, "", "", List.of(), List.of());
+        String lang = Books.language(html.lang, letters);
         List<TocEntry> toc = Books.inferChapters(blocks, title);
         return new Book(title, "", lang, blocks, toc.isEmpty() ? Books.headings(blocks) : toc);
     }
 
-    static HtmlBook chapter(InputStream in, List<Block> blocks) throws IOException {
-        return parse(Books.reader(in, true), blocks, false);
+    static HtmlBook chapter(InputStream in, List<Block> blocks, Books.Letters letters) throws IOException {
+        return parse(Books.reader(in, true), blocks, false, letters);
     }
 
-    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone) throws IOException {
-        HtmlBook html = new HtmlBook(blocks, standalone);
+    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone, Books.Letters letters)
+            throws IOException {
+        HtmlBook html = new HtmlBook(blocks, standalone, letters);
         Markup.parse(in, true, html);
         html.flush();
         html.afterLastBlock = blocks == null ? 0 : blocks.size();
@@ -136,7 +140,7 @@ final class HtmlBook extends Markup.Sink {
         if (inTitle) {
             if (standalone) title.append(value, 0);
         } else if (!inHead) {
-            if (lang.isEmpty() && !cyrillic) cyrillic = Books.hasCyrillic(value);
+            if (letters != null && lang.isEmpty()) letters.add(value);
             if (blocks != null) {
                 paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
             }
@@ -145,7 +149,7 @@ final class HtmlBook extends Markup.Sink {
 
     @Override
     boolean done() {
-        return blocks == null && (standalone ? bodyStarted && (!lang.isEmpty() || cyrillic) : cyrillic);
+        return blocks == null && bodyStarted;   // metadata: the title stands before the body
     }
 
     private static boolean heading(String name) {
