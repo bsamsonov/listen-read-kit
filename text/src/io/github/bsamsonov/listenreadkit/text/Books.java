@@ -178,12 +178,15 @@ public final class Books {
         return Format.TXT;
     }
 
-    /** Many zero bytes without the mark of UTF-16 or UTF-32; a stray one does not make a text unreadable. */
+    /** Many zero bytes without the mark of UTF-16 or UTF-32, or many control characters; stray ones do not make a text unreadable. */
     private static boolean binary(byte[] prefix) {
         if (unicodePrefix(prefix).bom > 0) return false;
-        int zeros = 0;
-        for (byte b : prefix) if (b == 0) zeros++;
-        return zeros * 100 > prefix.length;
+        int zeros = 0, controls = 0;
+        for (byte b : prefix) {
+            if (b == 0) zeros++;
+            else if (b > 0 && b < ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f') controls++;
+        }
+        return zeros * 100 > prefix.length || controls * 20 > prefix.length;   // a tenth in packed or damaged data
     }
 
     static Reader reader(InputStream in, boolean html) throws IOException {

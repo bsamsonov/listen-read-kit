@@ -16,6 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - The reader's translations are kept in `own_translations.tsv` even when the card is closed without saving a word.
   They appear first on the next tap and can be edited or deleted. `WordCard.ownFile(Context)`, `OwnTranslations`
   and the optional `WordCard.Config.Builder.ownExportName(String)` for a copy in Downloads are new.
+- `Books.open` and `Books.metadata` throw `IOException` for a damaged EPUB which is no longer a ZIP, instead of showing
+  its bytes as text.
 
 ## 0.1.4 (2026-12-23)
 

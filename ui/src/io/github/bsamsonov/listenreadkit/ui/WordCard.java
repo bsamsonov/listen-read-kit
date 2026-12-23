@@ -603,15 +603,16 @@ public final class WordCard extends LinearLayout {
         actions.addView(edit, first);
         actions.addView(ownButton(R.string.kit_own_delete, this::confirmDelete),
                 new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        ownSection.addView(actions);
+        LayoutParams below = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        below.topMargin = dp(8);
+        ownSection.addView(actions, below);
         senses.addView(ownSection);
     }
 
     private Button ownButton(int label, Runnable action) {
-        Button b = Ui.button(activity, false);
-        Ui.style(b, Ui.OUTLINE);
+        Button b = new FitButton(activity, 1);
+        styleTranslate(b, Ui.OUTLINE);
         b.setText(label);
-        b.setSingleLine(false);
         b.setMinHeight(dp(48));
         b.setOnClickListener(v -> { Ui.buzz(v); action.run(); });
         return b;

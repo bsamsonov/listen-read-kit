@@ -52,6 +52,7 @@ final class BooksTest {
             txt();
             markedTxt();
             binary();
+            noise();
             loneHtml();
             language();
             html();
@@ -173,6 +174,27 @@ final class BooksTest {
         eq(List.of(stray), texts(open(stray.getBytes(StandardCharsets.US_ASCII), "x.txt")));
         eq(List.of("About %PDF-1.7"), texts(open("About %PDF-1.7".getBytes(StandardCharsets.US_ASCII), "x.txt")));
         eq(List.of(), texts(open(new byte[0], "x.txt")));
+    }
+
+    /** A damaged EPUB may be left without the mark of a ZIP and with few zero bytes. */
+    private static void noise() throws IOException {
+        for (int seed = 0; seed < 20; seed++) {
+            for (int size : new int[]{300, 50_000}) {
+                byte[] bytes = new byte[size];
+                new java.util.Random(seed).nextBytes(bytes);
+                for (String name : List.of("book.epub", "book.fb2.zip", "book.txt")) {
+                    try {
+                        open(bytes, name);
+                    } catch (IOException expected) {
+                        continue;
+                    }
+                    throw new AssertionError("Noise is read as a book: " + name + ", seed " + seed + ", size " + size);
+                }
+            }
+        }
+        // Page breaks and a few control characters are met in old plain texts
+        String old = "A line of an old text.\r\n\f\tAnother line.\u001A ".repeat(20);
+        if (texts(open(old.getBytes(StandardCharsets.US_ASCII), "x.txt")).isEmpty()) throw new AssertionError("An old text is refused");
     }
 
     private static void loneHtml() throws IOException {
