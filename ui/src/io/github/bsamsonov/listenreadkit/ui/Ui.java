@@ -8,12 +8,16 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableString;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.Gravity;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -34,27 +38,50 @@ public final class Ui {
         Compat.lightBars(window, !ThemedActivity.isNight(c.getResources().getConfiguration()));
     }
 
-    /** Common header for the full-screen settings and contents. */
+    /** Common header for the full-screen settings and contents; no Back button if close is null. */
     public static LinearLayout header(Context c, int title, Runnable close) {
         LinearLayout header = new LinearLayout(c);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setMinimumHeight(dp(c, 64));
         header.setPaddingRelative(0, 0, dp(c, 12), 0);
         header.setBackgroundColor(c.getColor(R.color.kit_surface));
-        Button back = button(c, false);
-        back.setText("←");
-        back.setTextSize(28);
-        back.setPadding(0, 0, 0, 0);
-        back.setContentDescription(c.getText(R.string.kit_back));
-        back.setOnClickListener(v -> close.run());
-        header.addView(back, dp(c, 56), dp(c, 64));
+        if (close == null) {
+            header.setPaddingRelative(dp(c, 16), 0, dp(c, 12), 0);
+        } else {
+            Button back = button(c, false);
+            back.setText("←");
+            back.setTextSize(28);
+            back.setPadding(0, 0, 0, 0);
+            back.setContentDescription(c.getText(R.string.kit_back));
+            back.setOnClickListener(v -> close.run());
+            header.addView(back, dp(c, 56), dp(c, 64));
+        }
         TextView heading = new TextView(c);
         heading.setText(title);
         heading.setTextSize(22);
         heading.setTextColor(c.getColor(R.color.kit_text));
         heading.setAccessibilityHeading(true);
-        header.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        // One line, smaller when the icons and a large font leave little room.
+        heading.setMaxLines(1);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setAutoSizeTextTypeUniformWithConfiguration(16, 22, 1, TypedValue.COMPLEX_UNIT_SP);
+        header.addView(heading, new LinearLayout.LayoutParams(0, dp(c, 64), 1));
         return header;
+    }
+
+    /** A button with only an icon, in the color of the text; the description is also its tooltip. */
+    public static ImageButton iconButton(Context c, int icon, int description) {
+        ImageButton button = new ImageButton(c);
+        button.setImageResource(icon);
+        button.setImageTintList(ColorStateList.valueOf(c.getColor(R.color.kit_text)));
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(0, 0, 0, 0);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.kit_selected)), null,
+                rounded(c, R.color.kit_accent, 24)));
+        button.setContentDescription(c.getText(description));
+        button.setTooltipText(c.getText(description));
+        return button;
     }
 
     /** A thin rounded scroll thumb in the text colour, a third opaque, with no track. */

@@ -8,4 +8,5 @@
     <color name="kit_accent">#85500A</color>
     <color name="kit_on_accent">#FFFFFF</color>
     <color name="kit_selected">#F3DDB5</color>
+    <color name="kit_divider">#1F24272C</color>
 </resources>

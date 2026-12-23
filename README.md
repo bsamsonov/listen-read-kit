@@ -5,10 +5,10 @@ vocabulary cards and AnkiDroid integration. It is built with JDK 17 and the Andr
 
 | Module | Contents | Android | Depends on |
 |---|---|---|---|
-| `core` | Word and phrase selection, lemmatization, dictionary, cards, TSV and shared settings logic | No | — |
+| `core` | Word and phrase selection, lemmatization, dictionary, cards, book list search and sorting, TSV and shared settings logic | No | — |
 | `text` | EPUB, FB2, HTML and TXT parsing, table of contents | No | `core` |
 | `anki` | AnkiDroid content provider integration | Yes | `core` |
-| `ui` | Word card, settings, theme and UI helpers | Yes | `core`, `anki` |
+| `ui` | Word card, book list view, settings, theme and UI helpers | Yes | `core`, `anki` |
 
 Packages are named `io.github.bsamsonov.listenreadkit.<module>`.
 

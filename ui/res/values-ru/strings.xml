@@ -66,4 +66,13 @@
     <string name="kit_dict_error_space">Не хватает места: нужно %1$s.</string>
     <string name="kit_dict_error_save">Не удалось сохранить словарь.</string>
     <string name="kit_dict_error_delete">Не удалось удалить словарь.</string>
+    <string name="kit_sort_new">Сначала новые</string>
+    <string name="kit_sort_opened">Недавно открытые</string>
+    <string name="kit_sort_title">По названию</string>
+    <string name="kit_sort_author">По автору</string>
+    <string name="kit_sort_folder">По папке</string>
+    <string name="kit_sort_added">По дате добавления</string>
+    <string name="kit_sort">Порядок: %s</string>
+    <string name="kit_search_books">Поиск книг</string>
+    <string name="kit_clear">Очистить</string>
 </resources>

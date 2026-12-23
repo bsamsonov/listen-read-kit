@@ -16,6 +16,7 @@ For the source paths, the resources and the manifest see [Using the kit](../../R
 | `TranslationLanguage` | The current language and an offer to download one, for other screens |
 | `TranslationSource` | Your own translations in the card |
 | `TranslationSettings` | Your own controls in the Translation section |
+| `BookListView` | The screen of a list of books |
 | `Ui` | Buttons, header, colors of the system bars |
 
 ## WordCard
@@ -348,6 +349,13 @@ to the system again, once per process: the mode of an app does not move with a b
 The class overrides `attachBaseContext`. If you override it too, call `super`.
 On Android 12 and later the system applies the mode to the whole app.
 
+## BookListView
+
+A vertical layout with a header, the folder of the books, a search, a message and the books. The app supplies the
+books as `Row(title, details, state, current)` in the order to show, and searches and sorts them itself, see
+`core.BookList`. `addAction` adds an icon to the header, `setSort` the sort menu, `onQuery` and `onOpen` report
+typing and taps, `addAboveList` puts a view of the app over the list.
+
 ## Ui
 
 Static helpers with the look of the kit. Use them on the main thread.
@@ -360,7 +368,8 @@ Static helpers with the look of the kit. Use them on the main thread.
 | `bigButton(Context, boolean main)` | Text of 20 sp: filled if `main`, pale otherwise |
 | `style(Button, int)` | Applies `MAIN`, `SECOND` or `OUTLINE`. It uses the tag of the button to skip a repeated style, so do not set the tag |
 | `BIG` | Height in dp for big buttons. You set it in the layout |
-| `header(Context, int title, Runnable close)` | A bar with a Back button and a title from a string resource |
+| `header(Context, int title, Runnable close)` | A bar with a Back button and a title from a string resource; no button if `close` is `null` |
+| `iconButton(Context, int icon, int description)` | A button with an icon only, the description is also its tooltip |
 | `systemBars(Window)` | Colors the status and navigation bars. Call it after `setContentView` |
 | `rounded(Context, int color, int radiusDp)` | A rounded shape. `color` is a color resource id |
 | `scrollbar(View, int textColor)` | A thin scroll thumb. `textColor` is a color value, not a resource id |

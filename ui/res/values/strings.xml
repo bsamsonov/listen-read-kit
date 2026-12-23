@@ -67,4 +67,13 @@
     <string name="kit_dict_error_space">Not enough free space: %1$s needed.</string>
     <string name="kit_dict_error_save">Couldn\u2019t save the dictionary.</string>
     <string name="kit_dict_error_delete">Couldn\u2019t delete the dictionary.</string>
+    <string name="kit_sort_new">New first</string>
+    <string name="kit_sort_opened">Recently opened</string>
+    <string name="kit_sort_title">By title</string>
+    <string name="kit_sort_author">By author</string>
+    <string name="kit_sort_folder">By folder</string>
+    <string name="kit_sort_added">By date added</string>
+    <string name="kit_sort">Sort: %s</string>
+    <string name="kit_search_books">Search books</string>
+    <string name="kit_clear">Clear</string>
 </resources>

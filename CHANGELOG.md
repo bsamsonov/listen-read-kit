@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.2.0 (unreleased)
+
+- `core.BookList`: the search and the sort orders of a list of books.
+- `ui.BookListView`: the screen of a list of books with a sort menu and a search. `Ui.iconButton` and the icons
+  `kit_ic_sort`, `kit_ic_refresh`, `kit_ic_folder` and `kit_ic_clear` are new. `Ui.header` takes `null` for no Back
+  button, and its title stays on one line.
+
 ## 0.1.4 (2026-12-23)
 
 - All character names of HTML 4, such as `&oacute;` and `&Ouml;`, are read; before, only the most common ones were. The
