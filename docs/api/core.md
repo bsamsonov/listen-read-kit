@@ -12,6 +12,7 @@ Add `core/src` to the source paths of the build, see [Using the kit](../../READM
 | `Words` | A word or a selection in a text, its sentence and possible expressions |
 | `WordDict` | Offline lookup in a dictionary file, including inflected forms |
 | `WordDict.Entry`, `WordDict.Sense` | A headword and its senses |
+| `BookList`, `BookList.Sort` | Search and sort orders of a list of books |
 | `Card` | One vocabulary card |
 | `AnkiResult` | What happened when a card was sent to AnkiDroid |
 | `TargetLang` | Names of decks, note types and preference keys for a translation language |
@@ -312,6 +313,14 @@ Returned by `sections()` of a `ui.SettingsActivity` subclass to say which sectio
 return SettingsSections.of(SettingsSections.Section.APPEARANCE, SettingsSections.Section.TRANSLATOR,
         SettingsSections.Section.ANKI);
 ```
+
+## `BookList`
+
+| Member | Behavior |
+|---|---|
+| `Sort` | The orders a list of books can offer. `Sort.of(saved, other)` reads the `name()` kept in the settings |
+| `names()` | A comparator of names by the rules of the language: numbers by value, without case, empty and `null` last. Not thread safe, take a new one |
+| `visible(books, query, text, current, order)` | The books whose text has every word of the query, the current one first |
 
 ## Thread safety of the value classes
 
