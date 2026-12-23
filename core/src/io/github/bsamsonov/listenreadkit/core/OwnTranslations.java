@@ -129,7 +129,7 @@ public final class OwnTranslations {
             }
             contents.write((line + "\n").getBytes(UTF_8));
         }
-        File next = Files.createTempFile(file.getAbsoluteFile().getParentFile().toPath(), file.getName(), ".tmp").toFile();
+        File next = new File(file.getAbsoluteFile().getParentFile(), file.getName() + ".tmp");
         try {
             try (FileOutputStream out = new FileOutputStream(next)) {
                 contents.writeTo(out);

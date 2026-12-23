@@ -118,8 +118,11 @@ final class OwnTranslationsTest {
         eq(false, own.put("fox", "ru", "лиса", DATE));
         eq(HEADER + "fox\tru\t\tлиса\t2026-12-23\n", Files.readString(file, UTF_8));
         Files.writeString(file, "own-translations\t1", UTF_8);
+        Path cutOff = file.resolveSibling(file.getFileName() + ".tmp");   // of a write that was cut off
+        Files.writeString(cutOff, "own-tr", UTF_8);
         eq(false, own.put("fox", "ru", "лиса", DATE));
         eq(HEADER + "fox\tru\t\tлиса\t2026-12-23\n", Files.readString(file, UTF_8));
+        eq(false, Files.exists(cutOff));
     }
 
     private static void entry(WordDict.Entry entry, String word, List<String> pos, List<String> translations) {
