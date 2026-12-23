@@ -51,18 +51,17 @@ public final class AnkiDroid {
 
     private final Context context;
     private final String deckName, modelName, tags;
-    private final String[] templateNames;
 
     public AnkiDroid(Context context, String deckName, String modelName, String tags) {
         this(context, deckName, modelName, tags, TargetLang.BUILT_IN);
     }
 
+    /** {@code lang} is not used: the card templates are named after the language of each card. */
     public AnkiDroid(Context context, String deckName, String modelName, String tags, String lang) {
         this.context = context.getApplicationContext();
         this.deckName = deckName;
         this.modelName = modelName;
         this.tags = tags;
-        this.templateNames = TargetLang.templates(lang);
     }
 
     @SuppressWarnings("deprecation")
@@ -87,6 +86,7 @@ public final class AnkiDroid {
                 if (!hasPermission(context)) return AnkiResult.NO_PERMISSION;
                 if (card == null || card.word == null || Whitespace.isBlank(card.word)) throw new Failure("Word is empty");
 
+                String[] templateNames = TargetLang.templates(card.lang);
                 ContentResolver resolver = context.getContentResolver();
                 stage = "Reading note type";
                 NoteType type = findModel(resolver);
@@ -115,7 +115,7 @@ public final class AnkiDroid {
                 }
                 if (rewrite) {
                     stage = "Writing note type templates";
-                    writeTemplates(resolver, type.uri);
+                    writeTemplates(resolver, type.uri, templateNames);
                 }
                 stage = "Adding note";
                 addNote(resolver, type, deckId, card);
@@ -176,7 +176,7 @@ public final class AnkiDroid {
     }
 
     /** The provider cannot delete a model after a failed template update: the next save writes them again. */
-    private void writeTemplates(ContentResolver resolver, Uri model) {
+    private static void writeTemplates(ContentResolver resolver, Uri model, String[] templateNames) {
         Uri templates = Uri.withAppendedPath(model, "templates");
         for (int i = 0; i < TEMPLATES.length; i++) {
             ContentValues template = new ContentValues();

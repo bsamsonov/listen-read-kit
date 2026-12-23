@@ -111,7 +111,7 @@ activity and a settings activity. `bash test.sh` compiles it against the public 
 |---|---|
 | Build the configuration with `WordCard.Config.builder()`, every value set | `build()` throws `IllegalStateException` |
 | Put the card into the layout, and `card.buttons` (height `WRAP_CONTENT`) at the bottom of the screen | No save, close or translate buttons |
-| Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed or released, lookups are not cancelled |
+| Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed, closed or destroyed, lookups are not cancelled |
 | Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not saved after the answer to the AnkiDroid question |
 | Close an open card on Back | Back leaves the screen |
 | Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
@@ -193,7 +193,7 @@ in `io.github.bsamsonov.listenreadkit.ui`:
 - `TranslationSource.translate(Request, Runnable, Consumer<Result>, Consumer<String>)` handles an
   explicit translation action, optionally supplying supplementary senses or a sentence translation for
   sense selection. Returning false delegates to the external translator.
-- `TranslationSource.onStart()`, `onStop()` and `close()` do nothing by default.
+- `TranslationSource.onStart()`, `onStop()`, `close()` and `destroy()` do nothing by default.
 - Forward the activity's `onStart()`, `onStop()` and `onDestroy()` to the card. The card forwards
   lifecycle events, cancels outstanding lookups and dismisses translation UI when it closes or changes.
 - Override `protected TranslationSettings translationSettings()` in the settings subclass to add

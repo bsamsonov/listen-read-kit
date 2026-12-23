@@ -51,4 +51,7 @@ public interface TranslationSource {
      * The card cancels automatic lookups separately through the returned cancel action.
      */
     default void close() {}
+
+    /** The activity of the card is destroyed: release what the source holds. No calls follow. */
+    default void destroy() {}
 }

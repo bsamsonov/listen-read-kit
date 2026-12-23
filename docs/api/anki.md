@@ -37,7 +37,7 @@ Request `AnkiDroid.PERMISSION` from your activity.
 |---|---|
 | `String PERMISSION` | The name of the AnkiDroid permission, for `requestPermissions` |
 | `AnkiDroid(Context context, String deckName, String modelName, String tags)` | Same as below with the language `ru` |
-| `AnkiDroid(Context context, String deckName, String modelName, String tags, String lang)` | Sets the target of `add`. Does not contact AnkiDroid |
+| `AnkiDroid(Context context, String deckName, String modelName, String tags, String lang)` | Sets the target of `add`. Does not contact AnkiDroid. `lang` is not used |
 | `static boolean isAvailable(Context context)` | `true` if the app can see the provider of AnkiDroid. It says nothing about the permission |
 | `static boolean hasPermission(Context context)` | `true` if `PERMISSION` is granted to the app |
 | `AnkiResult add(Card card)` | Adds one note. Blocking |
@@ -48,13 +48,14 @@ Constructor arguments:
 - `deckName`: the deck for new cards. An existing deck is matched ignoring case.
 - `modelName`: the name of the note type. It is matched exactly.
 - `tags`: the tags of each new note, separated by spaces.
-- `lang`: a language code such as `de`. It only sets the names of the two card templates, `EN -> DE` and `DE -> EN`.
+- `lang`: not used, kept for compatibility. The templates are named after `card.lang`.
 
 The constructors do not check the names. Pass non-null strings.
 
-`add` does not read `card.lang`. Choose `deckName`, `modelName` and `lang` to match the card. A note type made
-for one `lang` is rejected (`FAILED`) by an instance with another one. The word card of the kit derives the names
-with `TargetLang.deck` and `TargetLang.model` (see [core.md](core.md)). Do the same to share its decks and note types:
+`add` names the two card templates after `card.lang`, `EN -> DE` and `DE -> EN` for `de`. `deckName` and
+`modelName` are yours to choose: a note type with notes of another language gives `NOTE_TYPE_CHANGED`. The word card
+of the kit derives the names with `TargetLang.deck` and `TargetLang.model` (see [core.md](core.md)). Do the same to
+share its decks and note types:
 
 ```java
 public static AnkiDroid forCard(Context context, WordCard.Config config, Card card) {
@@ -83,7 +84,7 @@ Pass plain text. `add` escapes HTML characters, so markup is shown as text. A `n
 |---|---|---|
 | Deck `deckName` | No deck has this name | An existing filtered deck of this name gives `FAILED` |
 | Note type `modelName` | No note type has this name | Fields `Word`, `IPA`, `Translation`, `Example`, `Source`; its own CSS; the deck of this save as its default deck |
-| Two card templates | Together with the note type | Named `EN -> RU` and `RU -> EN`, with the code of `lang` |
+| Two card templates | Together with the note type | Named `EN -> RU` and `RU -> EN`, with the code of `card.lang` |
 | One note | Every `ADDED` | The five fields and `tags`; its cards go to `deckName` |
 
 The first template asks with the word, the IPA and the example, and speaks the word with the `en_US` text to speech

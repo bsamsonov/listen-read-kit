@@ -26,6 +26,7 @@ final class UiApiTest {
         source.onStart();
         source.onStop();
         source.close();
+        source.destroy();
         System.out.println("UiApiTest: ok");
     }
 

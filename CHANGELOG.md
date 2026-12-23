@@ -13,6 +13,9 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
   `AnkiResult.NOTE_TYPE_CHANGED`, and the card names the type and says what to do. A `switch` expression over
   `AnkiResult` without `default` needs the new case.
 - Android 12 and later: a saved Day or Night choice, restored with a backup on a new phone, is applied again.
+- `AnkiDroid.add` names the card templates after the language of the card; the `lang` of the constructor is not used.
+- The settings screen ignores an answer to a permission request which it did not make.
+- `TranslationSource.destroy()` is new: the word card calls it in `onDestroy` after `close()`.
 
 ## 0.1.2 (2026-12-23)
 

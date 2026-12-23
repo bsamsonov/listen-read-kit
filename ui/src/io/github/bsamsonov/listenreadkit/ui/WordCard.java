@@ -284,6 +284,7 @@ public final class WordCard extends LinearLayout {
         cancelLookup();
         words = null;
         closeTranslation();
+        if (translationSource != null) translationSource.destroy();
     }
 
     public void close() {

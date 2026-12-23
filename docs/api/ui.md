@@ -37,7 +37,7 @@ for example a weight. `buttons` wants `WRAP_CONTENT`.
 | `isOpen()` | Whether the card is visible |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Calls `onStop()` of the source. Lookups go on |
-| `onDestroy()` | Cancels the lookup and calls `close()` of the source. It does not run `onClosed` |
+| `onDestroy()` | Cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
 | `onRequestPermissionsResult(int)` | Saves the waiting word after the AnkiDroid question. Other request codes are ignored |
 | `prepare(Context)` | Static. Unpacks the dictionary in the background. Pass the application context |
 | `wordsFile(Context)` | Static. The file `words.tsv` in the external files directory |
@@ -107,6 +107,7 @@ See [Translation extension](../../README.md#translation-extension) for the overv
 | `translate(Request, Runnable openExternal, Consumer<Result> supplement, Consumer<String> sentenceHint)` | A translation button. Return `false` to open the external translator, and call nothing |
 | `onStart()`, `onStop()` | Forwarded from the card. Empty by default |
 | `close()` | Drop the UI and the requests of `translate`. Empty by default |
+| `destroy()` | The card is destroyed: release what the source holds. Empty by default |
 
 | Type | Components |
 |---|---|
@@ -129,7 +130,8 @@ How the card treats your answers:
 
 `close()` is called at every `open`, at `close` and at `onDestroy`, also when nothing is pending. The source must stay usable.
 Automatic lookups are cancelled with `Lookup.cancel()`, which the card calls when the word is saved, too.
-The card has no call that releases a source for good: release its threads in your `onDestroy`.
+`destroy()` follows the last `close()`, when the host forwards `onDestroy()` to the card: release threads and
+bindings there. It is empty by default.
 
 All calls and callbacks are on the main thread. Do blocking work on your own threads. Exceptions thrown by these methods are not caught.
 

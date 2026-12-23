@@ -322,7 +322,8 @@ public abstract class SettingsActivity extends ThemedActivity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(request, permissions, grants);
-        if (request != WordCard.REQ_ANKI || transferButton == null) return;
+        // Only the answer to our own question starts a transfer: a host may use the same code
+        if (request != WordCard.REQ_ANKI || transferButton == null || !asked) return;
         asked = false;
         if (AnkiDroid.hasPermission(this)) startTransfer();
         else updateAnkiControls();
