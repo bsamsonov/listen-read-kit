@@ -4,6 +4,7 @@ import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /** What was tapped in the text: the word, its sentence, the expressions it may be a part of. */
@@ -45,11 +46,20 @@ public final class Words {
         return b > a ? new Words(text, a, b) : null;
     }
 
-    /** A run of words the reader has selected; {@code start} and {@code end} are edges of words. */
-    public static Words range(String text, int start, int end) { return new Words(text, start, end); }
+    /**
+     * A run of words the reader has selected; {@code start} and {@code end} are edges of words.
+     * Throws {@link IndexOutOfBoundsException} for offsets outside the text or an end before the start.
+     */
+    public static Words range(String text, int start, int end) {
+        Objects.checkFromToIndex(start, end, text.length());
+        return new Words(text, start, end);
+    }
 
     /** More than one word: a selection, not a tap. */
-    public boolean isPhrase() { return at(text, start).end < end; }
+    public boolean isPhrase() {
+        Words first = at(text, start);   // null: the range does not start at a word
+        return first != null && first.end < end;
+    }
 
     /** The first word that ends after {@code from}: a word broken by the line may begin before it. */
     public static Words next(String text, int from) {
@@ -60,6 +70,7 @@ public final class Words {
     /**
      * The same word in a newer version of the text; null if it is gone. Of several such words the one with the same
      * neighbours wins (the second "that" of "that that"), then the nearest to the old place.
+     * In a changed text only whole words are found: a part of a hyphenated word, as {@link #heard} gives, is not.
      */
     public Words in(String newer) {
         if (newer.equals(text)) return this;   // a finished phrase; a selected range would not be found word by word

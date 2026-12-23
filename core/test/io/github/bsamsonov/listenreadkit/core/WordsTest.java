@@ -23,9 +23,22 @@ public final class WordsTest {
         return String.valueOf(Words.next(text, text.indexOf(word)).isName());
     }
 
+    private static void ranges() {
+        for (int[] bad : new int[][]{{-1, 2}, {0, 6}, {3, 2}, {6, 6}}) {
+            try {
+                Words.range("a cat", bad[0], bad[1]);
+                throw new AssertionError("accepted " + bad[0] + " " + bad[1]);
+            } catch (IndexOutOfBoundsException expected) {
+                // the offsets are outside the text
+            }
+        }
+        check("false", String.valueOf(Words.range("a  cat", 2, 2).isPhrase()));
+    }
+
     public static void main(String[] args) {
         String s = "He gave up. “Mr. Baker didn’t look well-fed,” she said - again.  ";
         names();
+        ranges();
         check("He", word(s, 0));
         check("He", word(s, 2));                         // right after the word
         check("gave", word(s, 3));

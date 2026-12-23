@@ -53,8 +53,9 @@ Remove soft hyphens from your own text first if it may contain them.
 
 `heard` is meant for offsets that come from an audio sync map.
 
-`range` does not check its arguments. `start` must be the start of a word and `end` the end of a word.
-Other values give wrong results or an exception in later calls.
+`range` throws `IndexOutOfBoundsException` if `start` is negative, `end` is past the text or before `start`.
+It does not check the word edges: `start` must be the start of a word and `end` the end of a word, other values
+give wrong results.
 
 ### Using a range
 
@@ -82,8 +83,8 @@ Other values give wrong results or an exception in later calls.
 `in(newer)` is for text that is revised while a card is open, such as a live transcript. If `newer` equals
 `text`, it returns the same object. Otherwise it looks for one word equal to `word()`, ignoring case and
 treating `’` as `'`. Of several matches the one with the same neighbours wins, then the nearest to the old
-`start`. Currently it returns `null` for a selection of several words and for a part of a hyphenated word
-when the text has changed.
+`start`. It compares whole words, so when the text has changed it returns `null` for a selection of several
+words and for a part of a hyphenated word such as `heard` gives.
 
 ```java
 int offset = text.indexOf("ave up");                    // where the tap or the highlight is
