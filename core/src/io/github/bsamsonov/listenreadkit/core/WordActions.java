@@ -13,7 +13,12 @@ public final class WordActions {
      * The translation the reader has typed or pasted, as one line without spaces around it; empty if there is none.
      */
     public static String ownTranslation(String typed) {
-        return typed == null ? "" : Whitespace.strip(typed.replaceAll("[\\t\\u00a0]|\\R", " "));
+        return typed == null ? "" : line(typed);
+    }
+
+    /** One line for the file and for Anki alike: with a line break left in one of them a phrase would not find itself in the other. */
+    public static String line(String text) {
+        return Whitespace.strip(text.replaceAll("\\R|[\\t\\p{Zs}]", " "));
     }
 
     /** With the field for an own translation open: a phrase needs one, a single word can go to the file without it. */

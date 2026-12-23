@@ -11,7 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - The word card takes a translation of the reader's own where it has none (a phrase, a word which is not in the
   dictionary): "Own translation" opens a field, and the text goes to the file and to Anki as a translation of the
   dictionary does. So a phrase can now be saved.
-- `WordActions.ownTranslation`, `WordActions.canSave` and `WordCard.setLowRoom` are new. A host should use
+- `WordActions.ownTranslation`, `WordActions.line`, `WordActions.canSave` and `WordCard.setLowRoom` are new. A host should use
   `android:windowSoftInputMode="adjustResize"` and call `setLowRoom` from its layout.
 
 ## 0.1.4 (2026-12-23)

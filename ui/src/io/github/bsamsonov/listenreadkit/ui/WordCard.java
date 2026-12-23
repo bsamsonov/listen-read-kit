@@ -314,6 +314,7 @@ public final class WordCard extends LinearLayout {
 
     private void openOwnTranslation() {
         if (words == null) return;
+        cancelLookup();   // its answer would take the field away with what has been typed
         senses.removeAllViews();
         own.setVisibility(VISIBLE);
         ownChanged();
@@ -765,7 +766,7 @@ public final class WordCard extends LinearLayout {
             translations.add(ownText());   // there are no senses to choose where the field is offered
             hideKeyboard();
         }
-        Card card = new Card(entry == null ? w.word() : entry.headword, "", String.join("; ", translations),
+        Card card = new Card(entry == null ? WordActions.line(w.word()) : entry.headword, "", String.join("; ", translations),
                 sentence, source, lang);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),

@@ -12,6 +12,7 @@ final class OwnTranslationTest {
         text();
         saveable();
         saving();
+        phraseOverLines();
         System.out.println("OwnTranslationTest: OK");
     }
 
@@ -21,6 +22,22 @@ final class OwnTranslationTest {
         // As pasted from another app: line breaks, tabs, no-break spaces around
         eq("выкинуть из головы", WordActions.ownTranslation(" \u00a0выкинуть из головы\u00a0\n"));
         eq("раз два три четыре", WordActions.ownTranslation("раз\tдва\r\nтри\u2028четыре"));
+        eq("", WordActions.ownTranslation("\u202f\u2007\u00a0"));   // nothing to see
+    }
+
+    /** A phrase over a line break is one word for the file and for Anki: the transfer must not add it again. */
+    private static void phraseOverLines() throws IOException {
+        Path file = Files.createTempFile("own-translation-test", ".tsv");
+        try {
+            Files.delete(file);
+            WordsTsv words = new WordsTsv(file.toFile());
+            Card card = new Card(WordActions.line("out of\nthe\u00a0blue"), "", "внезапно", "", "");
+            words.add(card, LocalDate.of(2026, 12, 23));
+            eq(card.word, words.read().cards().get(0).word);
+            eq("out of the blue", card.word);
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 
     private static void saveable() {
