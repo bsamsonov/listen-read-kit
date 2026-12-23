@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-23)
 
 - `core.BookList`: the search and the sort orders of a list of books.
 - `ui.BookListView`: the screen of a list of books with a sort menu and a search. `Ui.iconButton` and the icons
