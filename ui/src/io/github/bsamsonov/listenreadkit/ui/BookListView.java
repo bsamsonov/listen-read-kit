@@ -245,13 +245,14 @@ public final class BookListView extends LinearLayout {
         scroll.addView(group);
         scroll.setClipToOutline(true);
         scroll.setBackground(Ui.rounded(c, R.color.kit_surface, 12));
-        int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-        scroll.measure(unspecified, unspecified);
+        // In the width it can have: a label that wraps on a narrow screen makes the menu higher.
+        scroll.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         popup.setContentView(scroll);
         popup.setBackgroundDrawable(Ui.rounded(c, R.color.kit_surface, 12));
         popup.setElevation(dp(8));
         popup.setFocusable(true);
-        popup.setWidth(Math.min(scroll.getMeasuredWidth(), getWidth()));
+        popup.setWidth(scroll.getMeasuredWidth());
         popup.setHeight(Math.min(scroll.getMeasuredHeight(), popup.getMaxAvailableHeight(header)));
         popup.showAsDropDown(header, 0, 0, Gravity.END);
         menu = popup;
