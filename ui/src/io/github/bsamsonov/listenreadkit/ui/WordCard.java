@@ -10,6 +10,7 @@ import io.github.bsamsonov.listenreadkit.core.SenseHint;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.WordActions;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
+import io.github.bsamsonov.listenreadkit.core.WordParts;
 import io.github.bsamsonov.listenreadkit.core.Words;
 import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 
@@ -140,7 +141,7 @@ public final class WordCard extends LinearLayout {
     public static String deckKey(Context c) { return TargetLang.deckKey(Dicts.current(c)); }
 
     /** One for the process: the dictionary file must not be unpacked by two threads. */
-    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private static Dicts.Opened dict;   // worker only
     /** Apart from the lookups: a slow AnkiDroid must not hold up the dictionary. One thread keeps the order of saves. */
     private static final ExecutorService SAVER = Executors.newSingleThreadExecutor();
@@ -182,6 +183,10 @@ public final class WordCard extends LinearLayout {
     private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
     private String dictionaryError;
+    /** Of a word the dictionary lacks; empty if there are none. */
+    private List<WordParts.Part> parts = Collections.emptyList();
+    /** The rows are parts: a word can be saved without any of them. */
+    private boolean showsParts;
     private WordDict.Entry ownEntry;
     private AlertDialog deleteDialog;
     private OwnEdit ownEdit;
@@ -336,6 +341,7 @@ public final class WordCard extends LinearLayout {
         chosen.clear();
         rows.clear();
         entry = null;
+        showsParts = false;
         ownEdit = new OwnEdit();
         own.setVisibility(VISIBLE);
         own.setText(joined(ownEntry));
@@ -483,6 +489,8 @@ public final class WordCard extends LinearLayout {
         dictionaryPending = true;
         dictionaryEntries = Collections.emptyList();
         dictionaryError = null;
+        parts = Collections.emptyList();
+        showsParts = false;
         ownEntry = null;
         pendingSupplement = null;
         supplementEntry = null;
@@ -505,6 +513,7 @@ public final class WordCard extends LinearLayout {
         String target = lang;
         WORKER.execute(() -> {
             List<WordDict.Entry> found = new ArrayList<>();
+            List<WordParts.Part> split = Collections.emptyList();
             String error = null, foundLang = target;
             long started = System.nanoTime();
             try {
@@ -514,6 +523,7 @@ public final class WordCard extends LinearLayout {
                 for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
                 for (WordDict.Entry x : d.lookup(w.word(), w.isName())) addNew(found, x);
                 EntryOrder.sort(w, found);
+                if (found.isEmpty() && !w.isName()) split = WordParts.of(d, w.word());
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "dictionary", e);
                 error = String.valueOf(e.getMessage());
@@ -527,6 +537,7 @@ public final class WordCard extends LinearLayout {
             Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
             String failed = error, answered = foundLang;
             WordDict.Entry ownFound = own;
+            List<WordParts.Part> splitFound = split;
             main.post(() -> {
                 if (words != w || cardId != mine) return;
                 if (answered != null && !answered.equals(lang)) {
@@ -535,6 +546,7 @@ public final class WordCard extends LinearLayout {
                     lang = answered;
                 }
                 ownEntry = ownFound;
+                parts = splitFound;
                 show(found, failed, true);
             });
         });
@@ -730,7 +742,8 @@ public final class WordCard extends LinearLayout {
     }
 
     private void showNotFound(String error) {
-        message(error != null ? error : activity.getString(R.string.kit_not_in_dict));
+        showsParts = !parts.isEmpty();
+        message(error != null ? error : activity.getString(showsParts ? R.string.kit_in_parts : R.string.kit_not_in_dict));
         unknownPhrase = words.isPhrase();
         TextView hint = null;
         if (error == null) {
@@ -746,8 +759,26 @@ public final class WordCard extends LinearLayout {
         add.setText(saveLabel());
         add.setEnabled(!unknownPhrase);
         senses.removeAllViews();
+        for (WordParts.Part part : parts) {
+            if (part.entry() != null) addEntries(senses, List.of(part.entry()));
+            else senses.addView(affix(part.affix()));
+        }
         offerOwnTranslation();
         if (hint != null) senses.addView(hint);
+    }
+
+    /** A piece of a word which is no word itself, and what it adds. */
+    private TextView affix(String affix) {
+        SpannableStringBuilder t = new SpannableStringBuilder(affix);
+        int end = t.length();
+        t.setSpan(new StyleSpan(Typeface.BOLD), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_accent)), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.append("   ").append(getResources().getStringArray(R.array.kit_affixes)[WordParts.AFFIXES.indexOf(affix)]);
+        t.setSpan(new RelativeSizeSpan(0.8f), end, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        TextView row = text(20);
+        row.setText(t);
+        row.setPadding(0, dp(6), 0, dp(6));
+        return row;
     }
 
     private void lookupMissing(Words w) {
@@ -867,6 +898,7 @@ public final class WordCard extends LinearLayout {
     }
 
     private void showTranslation(WordDict.Entry result, CharSequence translatorLabel) {
+        showsParts = false;
         showEntries(List.of(result));
         if (translatorLabel != null) senses.addView(attribution(translatorLabel));
         message("");
@@ -892,7 +924,12 @@ public final class WordCard extends LinearLayout {
         for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
             r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.rounded(activity, R.color.kit_selected, 10) : null);
         }
-        add.setEnabled(!chosen.isEmpty());
+        if (showsParts) {   // with no part chosen it is the word itself that is saved, to the file
+            fileOnly = chosen.isEmpty();
+            if (fileOnly) entry = null;
+            add.setText(saveLabel());
+        }
+        add.setEnabled(showsParts || !chosen.isEmpty());
     }
 
     // ---------------------------------------------------------------- buttons
@@ -1188,7 +1225,8 @@ public final class WordCard extends LinearLayout {
         });
     }
 
-    private static Dicts.Opened dict(Context app) throws IOException {
+    /** On {@link #WORKER} only. */
+    static Dicts.Opened dict(Context app) throws IOException {
         Dicts.Opened downloaded = Dicts.open(app, dict);
         if (downloaded != null) return dict = downloaded;
         SharedPreferences p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

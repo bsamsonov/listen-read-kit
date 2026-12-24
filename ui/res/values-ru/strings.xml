@@ -82,4 +82,38 @@
     <string name="kit_sort">Порядок: %s</string>
     <string name="kit_search_books">Поиск книг</string>
     <string name="kit_clear">Очистить</string>
+    <string name="kit_mymemory_title">Слова не из словаря</string>
+    <string name="kit_mymemory_on">MyMemory, через интернет</string>
+    <string name="kit_mymemory_off">Выключено</string>
+    <string name="kit_mymemory_loading">Ищу в интернете…</string>
+    <string name="kit_mymemory_label">MyMemory, машинный перевод: может ошибаться</string>
+    <string name="kit_in_parts">Нет в словаре. По частям:</string>
+    <!-- In the order of WordParts.AFFIXES -->
+    <string-array name="kit_affixes">
+        <item>без</item>
+        <item>качество или состояние</item>
+        <item>полный чего-то</item>
+        <item>похожий на</item>
+        <item>слегка или вроде</item>
+        <item>в этом направлении</item>
+        <item>повсюду, во всём</item>
+        <item>можно сделать</item>
+        <item>тот, кто это делает</item>
+        <item>нельзя сделать</item>
+        <item>против</item>
+        <item>не или наоборот</item>
+        <item>между</item>
+        <item>очень маленький</item>
+        <item>в середине</item>
+        <item>неправильно</item>
+        <item>не</item>
+        <item>слишком или над</item>
+        <item>после</item>
+        <item>до, заранее</item>
+        <item>снова</item>
+        <item>наполовину, частично</item>
+        <item>сверх, очень</item>
+        <item>крайне</item>
+        <item>под или недостаточно</item>
+    </string-array>
 </resources>

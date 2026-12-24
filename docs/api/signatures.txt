@@ -177,6 +177,12 @@ public record io.github.bsamsonov.listenreadkit.ui.BookListView.Row(String title
 public final class io.github.bsamsonov.listenreadkit.ui.LanguageActivity extends io.github.bsamsonov.listenreadkit.ui.ThemedActivity
     public LanguageActivity()
 
+public final class io.github.bsamsonov.listenreadkit.ui.MyMemorySource implements io.github.bsamsonov.listenreadkit.ui.TranslationSource
+    public MyMemorySource(android.app.Activity)
+    public io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup lookup(io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result>)
+    public static io.github.bsamsonov.listenreadkit.ui.TranslationSettings settings()
+    public boolean translate(io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request, Runnable, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result>, java.util.function.Consumer<String>)
+
 public abstract class io.github.bsamsonov.listenreadkit.ui.SettingsActivity extends io.github.bsamsonov.listenreadkit.ui.ThemedActivity
     public SettingsActivity()
     protected void addCustomSection(android.widget.LinearLayout)
@@ -295,6 +301,7 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.B
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder tags(String)
 
 resources
+    array kit_affixes
     color kit_accent
     color kit_background
     color kit_divider
@@ -338,7 +345,13 @@ resources
     string kit_font_size_value
     string kit_font_smaller
     string kit_google_translate
+    string kit_in_parts
     string kit_language_note
+    string kit_mymemory_label
+    string kit_mymemory_loading
+    string kit_mymemory_off
+    string kit_mymemory_on
+    string kit_mymemory_title
     string kit_no_ankidroid
     string kit_no_chatgpt
     string kit_no_permission

@@ -83,4 +83,38 @@
     <string name="kit_sort">Sort: %s</string>
     <string name="kit_search_books">Search books</string>
     <string name="kit_clear">Clear</string>
+    <string name="kit_mymemory_title">Words not in the dictionary</string>
+    <string name="kit_mymemory_on">MyMemory, over the Internet</string>
+    <string name="kit_mymemory_off">Off</string>
+    <string name="kit_mymemory_loading">Looking online…</string>
+    <string name="kit_mymemory_label">MyMemory, machine translation: it may be wrong</string>
+    <string name="kit_in_parts">Not in the dictionary. Its parts:</string>
+    <!-- In the order of WordParts.AFFIXES -->
+    <string-array name="kit_affixes">
+        <item>without</item>
+        <item>a quality or a state</item>
+        <item>full of</item>
+        <item>similar to</item>
+        <item>somewhat, or like</item>
+        <item>in this direction</item>
+        <item>all over</item>
+        <item>that can be done</item>
+        <item>the one who does it</item>
+        <item>that cannot be done</item>
+        <item>against</item>
+        <item>not, or the opposite</item>
+        <item>between</item>
+        <item>very small</item>
+        <item>in the middle</item>
+        <item>wrongly</item>
+        <item>not</item>
+        <item>too much, or above</item>
+        <item>after</item>
+        <item>before</item>
+        <item>again</item>
+        <item>half, partly</item>
+        <item>above, or very</item>
+        <item>extremely</item>
+        <item>below, or not enough</item>
+    </string-array>
 </resources>
