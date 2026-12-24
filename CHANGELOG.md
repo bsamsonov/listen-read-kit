@@ -4,7 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## 0.3.0 (2026-12-24)
 
-- `ui.MyMemorySource`: a ready `TranslationSource` that looks up single words the dictionary lacks in the free online service
+- `ui.MyMemorySource`: a ready `TranslationSource` that looks up words the dictionary lacks and selected phrases in the free online service
   MyMemory, and a switch for the settings screen. Nothing changes for an app that does not use it.
 - The card of a word the dictionary lacks shows the parts of the word: `shirt` and `-less` for `shirtless`, `calorie` and
   `starve` for `calorie-starved`. A sense of a part can be chosen and saved.

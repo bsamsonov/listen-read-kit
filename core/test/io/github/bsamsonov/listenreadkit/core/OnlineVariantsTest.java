@@ -51,7 +51,22 @@ final class OnlineVariantsTest {
         eq(List.of("грудина"), ru("sternum", memory("грудина"), memory("кость"), memory("Грудина")));
         eq(List.of("навязчивый", "Одержимым"), ru("obsessive", new Match("Obsessive.", "Одержимым.", false), machine("навязчивый")));
         eq(List.of(), OnlineVariants.plausible("jangle", "de", List.of(memoryOf("jangle", "Geklimper")), t -> true));
+        phrases();
         System.out.println("OnlineVariantsTest: ok");
+    }
+
+    private static void phrases() {
+        eq(List.of("он попробовал"), OnlineVariants.ofPhrase("he gave it a shot", "ru", List.of(new Match("he gave it a shot", "он попробовал", true),
+                new Match("I gave it a shot", "Но я попробовал", false), new Match("He gave it a shot.", "Любой текст", false))));
+        eq(List.of("борьба с пожарами", "ППЗ"), OnlineVariants.ofPhrase("fire control", "ru", List.of(memoryOf("fire control", "борьба с пожарами"),
+                memoryOf("Fire control", "ППЗ"), memoryOf("GAS FIRE CONTROL", "КОНТРОЛЬ ГАЗОВОГО ПОЖАРА"))));
+        eq(List.of("Наоми Нагата"), OnlineVariants.ofPhrase("Naomi Nagata", "ru", List.of(new Match("Naomi Nagata", "Наоми Нагата", true))));
+        eq(List.of("корабль OPA"), OnlineVariants.ofPhrase("OPA ship", "ru", List.of(new Match("OPA ship", "корабль OPA", true))));
+        for (String none : List.of("OPA ship", "opa-ship.", "", "...", "<b>корабль</b>", "а".repeat(90))) {
+            eq(List.of(), OnlineVariants.ofPhrase("OPA ship", "ru", List.of(new Match("OPA ship", none, true))));
+        }
+        eq(List.of("le vaisseau OPA ship"), OnlineVariants.ofPhrase("OPA ship", "fr", List.of(new Match("OPA ship", "le vaisseau OPA ship", true))));
+        eq(List.of(), OnlineVariants.ofPhrase("OPA ship", "fr", List.of(new Match("OPA ship", "OPA Ship", true))));
     }
 
     private static Match machine(String text) { return new Match("", text, true); }

@@ -34,8 +34,8 @@ import java.util.function.Consumer;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Translations of single words which the dictionary lacks, by the free service MyMemory (mymemory.translated.net). Only the
- * word is sent, without its sentence; names are not asked. The host needs the permission {@code INTERNET}. The reader can turn
+ * Translations of words which the dictionary lacks and of selected phrases, by the free service MyMemory
+ * (mymemory.translated.net). Only the word or the phrase is sent, without its sentence; a single name is not asked. The host needs the permission {@code INTERNET}. The reader can turn
  * it off by the row of {@link #settings()}; it is on until then.
  */
 public final class MyMemorySource implements TranslationSource {
@@ -57,8 +57,9 @@ public final class MyMemorySource implements TranslationSource {
     public MyMemorySource(Activity activity) { app = activity.getApplicationContext(); }
 
     @Override public Lookup lookup(Request request, Consumer<Result> done) {
-        if (request.kind() != Kind.WORD || !isOn(app.getSharedPreferences(WordCard.PREFS, Context.MODE_PRIVATE))) return null;
-        String word = OnlineAnswers.question(request.text(), request.sentence());
+        if (request.kind() == Kind.SENTENCE || !isOn(app.getSharedPreferences(WordCard.PREFS, Context.MODE_PRIVATE))) return null;
+        boolean phrase = request.kind() == Kind.PHRASE;
+        String word = phrase ? OnlineAnswers.phrase(request.text()) : OnlineAnswers.question(request.text(), request.sentence());
         if (word == null) return null;
         List<String> kept = ANSWERS.get(word, request.lang());
         if (kept != null) {
@@ -66,7 +67,7 @@ public final class MyMemorySource implements TranslationSource {
             return new Lookup(() -> {}, null);
         }
         if (ANSWERS.isPaused(SystemClock.elapsedRealtime())) return null;
-        Call call = new Call(word, request.lang(), done);
+        Call call = new Call(word, phrase, request.lang(), done);
         call.task = NETWORK.submit(call::ask);
         main.postDelayed(call.late, LIMIT_MS);
         return new Lookup(call::end, app.getString(R.string.kit_mymemory_loading));
@@ -88,14 +89,16 @@ public final class MyMemorySource implements TranslationSource {
     /** One request. It ends on the main thread, once: with an answer, by the limit of time or by the card. */
     private final class Call {
         private final String word, lang;
+        private final boolean phrase;
         private final Consumer<Result> done;
         private final Runnable late = () -> finish(null);
         private Future<?> task;   // main thread only
         private volatile boolean ended;
         private volatile HttpURLConnection connection;
 
-        Call(String word, String lang, Consumer<Result> done) {
+        Call(String word, boolean phrase, String lang, Consumer<Result> done) {
             this.word = word;
+            this.phrase = phrase;
             this.lang = lang;
             this.done = done;
         }
@@ -128,6 +131,12 @@ public final class MyMemorySource implements TranslationSource {
             if (ended) return;
             if (matches == null) {
                 deliver(null);
+                return;
+            }
+            if (phrase) {
+                List<String> translations = OnlineVariants.ofPhrase(word, lang, matches);
+                ANSWERS.put(word, lang, translations);
+                deliver(translations);
                 return;
             }
             List<OnlineVariants.Match> answer = matches;

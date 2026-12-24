@@ -3,6 +3,7 @@ package io.github.bsamsonov.listenreadkit.core;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,6 +66,28 @@ public final class OnlineVariants {
                     || times.get(lower) > 1 || CYRILLIC.contains(lang) && sameSound(wanted, lower);
             if (supported && seen.add(lower)) found.add(text);
         }
+        return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
+    }
+
+    /**
+     * The translations of a phrase which the reader has selected, the machine's first. A phrase may have names, which keep their
+     * sound and even their letters, so only the phrase itself in the answer means that there is no translation. The memory is
+     * the last resort: a phrase it knows has no translation of the machine beside it.
+     */
+    public static List<String> ofPhrase(String phrase, String lang, List<Match> matches) {
+        String wanted = plain(phrase);
+        Map<String, String> machine = new LinkedHashMap<>(), memory = new LinkedHashMap<>();
+        for (Match m : matches) {
+            if (m.translation() == null || m.segment() == null || !plain(m.segment()).equals(wanted)) continue;
+            String text = m.translation().replaceAll("[\\s\\h\\v]+", " ").trim();
+            String lower = text.toLowerCase(Locale.ROOT);
+            if (text.isEmpty() || text.length() > 60 + 3 * phrase.length() || MARKUP.matcher(text).find()
+                    || letters(plain(lower)).equals(letters(wanted))) continue;
+            if (text.codePoints().noneMatch(c -> Character.isLetter(c) && (!CYRILLIC.contains(lang)
+                    || Character.UnicodeScript.of(c) == Character.UnicodeScript.CYRILLIC))) continue;
+            (m.machine() ? machine : memory).putIfAbsent(lower, text);
+        }
+        List<String> found = new ArrayList<>((machine.isEmpty() ? memory : machine).values());
         return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
     }
 

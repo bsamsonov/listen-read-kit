@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,8 @@ public final class OnlineAnswers {
     /** The limit of a free service is for a day, but a phone may get another address much earlier. */
     static final long PAUSE_MS = 60 * 60 * 1000;
     private static final int LONGEST = 40;
+    /** The service takes 500 bytes. */
+    static final int LONGEST_PHRASE = 400;
     private static final Set<String> REFUSALS = Set.of("403", "429");
 
     private final Map<String, List<String>> answers = new LinkedHashMap<>(16, 0.75f, true) {
@@ -36,6 +39,17 @@ public final class OnlineAnswers {
             if (Words.range(sentence, at, at + text.length()).isName()) return null;
         }
         return text.replace('\u2019', '\'').toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * A phrase the reader has selected, as it is asked: with its case and names, in one line without the marks around it.
+     * Null if it has no letters or is longer than a long sentence.
+     */
+    public static String phrase(String selected) {
+        String text = selected.replaceAll("[\\s\\h\\v]+", " ").replace('\u2019', '\'')
+                .replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{M}\\p{N}]+$", "");
+        if (text.getBytes(StandardCharsets.UTF_8).length > LONGEST_PHRASE || text.codePoints().noneMatch(Character::isLetter)) return null;
+        return text;
     }
 
     /** The kept answer, empty if the source has no translation; null if it has not been asked. */

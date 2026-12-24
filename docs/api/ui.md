@@ -15,7 +15,7 @@ For the source paths, the resources and the manifest see [Using the kit](../../R
 | `LanguageActivity` | The ready screen of translation languages and downloads |
 | `TranslationLanguage` | The current language and an offer to download one, for other screens |
 | `TranslationSource` | Your own translations in the card |
-| `MyMemorySource` | A ready source: single words the dictionary lacks, by the free service MyMemory |
+| `MyMemorySource` | A ready source: words the dictionary lacks and selected phrases, by the free service MyMemory |
 | `TranslationSettings` | Your own controls in the Translation section |
 | `BookListView` | The screen of a list of books |
 | `Ui` | Buttons, header, colors of the system bars |
@@ -336,17 +336,17 @@ private static TextView value(Context context) {
 
 ## MyMemorySource
 
-A `TranslationSource` for single words the dictionary lacks. It asks the free service [MyMemory](https://mymemory.translated.net)
+A `TranslationSource` for words the dictionary lacks and for selected phrases. It asks the free service [MyMemory](https://mymemory.translated.net)
 over the network, without a key.
 
 | Member | Behavior |
 |---|---|
 | `MyMemorySource(Activity)` | One per card, for the constructor of `WordCard` |
 | `settings()` | Static. A row with a switch, for `translationSettings()` of the settings screen. The source is on until the reader turns it off |
-| `lookup(Request, Consumer<Result>)` | Answers for `WORD` only, within 5 seconds. Returns `null` when turned off, for a name or a number, and for an hour after the service has refused |
+| `lookup(Request, Consumer<Result>)` | Answers for `WORD` and `PHRASE`, within 5 seconds. Returns `null` when turned off, for a single name or a number, and for an hour after the service has refused |
 | `translate(...)` | Always `false`: the translation buttons open the external translator |
 
-- Only the word is sent, in small letters and without its sentence. The service sees the address of the device, as any site does.
+- Only the word is sent, in small letters and without its sentence, or the phrase as it is selected, up to 400 bytes. The service sees the address of the device, as any site does.
 - The answers are lines of a shared memory and of machine translation, so they may be wrong. The source drops what does not look
   like a translation, shows up to five variants, the machine's first, and says under them where they come from.
 - Answers are kept until the app is closed; nothing is written to the device.

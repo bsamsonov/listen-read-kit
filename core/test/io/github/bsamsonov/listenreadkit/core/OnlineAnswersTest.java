@@ -21,6 +21,12 @@ final class OnlineAnswersTest {
         eq(null, OnlineAnswers.question("two words", "The two words."));
         eq(null, OnlineAnswers.question("a".repeat(41), ""));
 
+        eq("fire control", OnlineAnswers.phrase("fire\ncontrol,"));
+        eq("Naomi's ship", OnlineAnswers.phrase("\u201cNaomi\u2019s  ship"));
+        eq(null, OnlineAnswers.phrase("10 \u2014 20"));
+        eq(400, OnlineAnswers.phrase("ab ".repeat(133) + "c").length());
+        eq(null, OnlineAnswers.phrase("ab ".repeat(134)));
+
         OnlineAnswers answers = new OnlineAnswers();
         eq(null, answers.get("klicks", "ru"));
         answers.put("klicks", "ru", List.of("километры"));

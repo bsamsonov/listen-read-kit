@@ -210,7 +210,7 @@ dictionaries to download, it is not a version of the kit.
 
 ## Translation extension
 
-The kit has one ready source, [`MyMemorySource`](docs/api/ui.md#mymemorysource): it looks up single missing words in the free
+The kit has one ready source, [`MyMemorySource`](docs/api/ui.md#mymemorysource): it looks up missing words and selected phrases in the free
 online service MyMemory. No source is used unless the host passes it to the card.
 
 A host can supply a source per reading activity using
