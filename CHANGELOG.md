@@ -8,6 +8,7 @@ No change in the signatures of the API.
 
 - A plain text or an HTML book in windows-1252 that does not name its encoding keeps its accented letters: `café` was read
   with a Cyrillic letter at the end.
+- `tools/get_dict.sh` checks the SHA-256 of the dictionary it downloads.
 - `docs/api/signatures.txt` lists the public API, and the tests compare it with the code. Internal classes are marked
   `@Internal`; `tools/check_internal.py` finds their uses in an app.
 - `docs/getting-started.md`: from an empty folder to the card of a tapped word. `example/build.sh` builds an APK.
