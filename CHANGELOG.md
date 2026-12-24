@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-24)
 
 - `MyMemorySource` hides fewer right answers. A line of the shared memory is shown when another line has the same stem, and a
   scientific word such as `protomolecule` or `spectrographic` when the dictionary or the memory supports its Russian or
