@@ -60,6 +60,14 @@ public final class OnlineAnswers {
         answers.put(lang + "\t" + word, List.copyOf(translations));
     }
 
+    /** Translations nobody has checked, kept beside an empty answer. */
+    public synchronized List<String> doubtful(String word, String lang) { return answers.getOrDefault(lang + "?\t" + word, List.of()); }
+
+    public synchronized void putDoubtful(String word, String lang, List<String> translations) {
+        if (translations.isEmpty()) answers.remove(lang + "?\t" + word);
+        else answers.put(lang + "?\t" + word, List.copyOf(translations));
+    }
+
     /** Whether the source refuses to answer for a while: the status of HTTP, its own one (null if none) and its mark of the limit. */
     public static boolean refused(int http, String status, boolean limitReached) {
         return limitReached || REFUSALS.contains(Integer.toString(http)) || status != null && REFUSALS.contains(status.trim());

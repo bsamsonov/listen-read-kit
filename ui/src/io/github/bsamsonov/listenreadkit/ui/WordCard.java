@@ -185,7 +185,7 @@ public final class WordCard extends LinearLayout {
     private String dictionaryError;
     /** Of a word the dictionary lacks; empty if there are none. */
     private List<WordParts.Part> parts = Collections.emptyList();
-    /** The rows are parts: a word can be saved without any of them. */
+    /** The rows are parts or doubtful translations: a word can be saved without any of them. */
     private boolean showsParts;
     private WordDict.Entry ownEntry;
     private AlertDialog deleteDialog;
@@ -596,7 +596,7 @@ public final class WordCard extends LinearLayout {
             return;
         }
         if (supplement != null) showSupplement(supplement);
-        else if (!askMissing || error != null || translationSource == null) showNotFound(error);
+        else if (!askMissing || error != null || translationSource == null) showNotFound(error, null);
         else lookupMissing(words);
     }
 
@@ -741,9 +741,10 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    private void showNotFound(String error) {
-        showsParts = !parts.isEmpty();
-        message(error != null ? error : activity.getString(showsParts ? R.string.kit_in_parts : R.string.kit_not_in_dict));
+    /** {@code doubtful}: translations nobody has checked, null if there are none. They stand above the parts, and none is chosen. */
+    private void showNotFound(String error, TranslationSource.Result doubtful) {
+        showsParts = !parts.isEmpty() || doubtful != null;
+        message(error != null ? error : activity.getString(!parts.isEmpty() && doubtful == null ? R.string.kit_in_parts : R.string.kit_not_in_dict));
         unknownPhrase = words.isPhrase();
         TextView hint = null;
         if (error == null) {
@@ -759,6 +760,10 @@ public final class WordCard extends LinearLayout {
         add.setText(saveLabel());
         add.setEnabled(!unknownPhrase);
         senses.removeAllViews();
+        if (doubtful != null) {
+            addEntries(senses, List.of(doubtful.entry()));
+            if (doubtful.attribution() != null) senses.addView(attribution(doubtful.attribution()));
+        }
         for (WordParts.Part part : parts) {
             if (part.entry() != null) addEntries(senses, List.of(part.entry()));
             else senses.addView(affix(part.affix()));
@@ -789,13 +794,14 @@ public final class WordCard extends LinearLayout {
             if (mine != lookupId || words != w || !target.equals(lang) || saved) return;
             lookupId++;
             lookup = null;
-            if (hasEntry(result)) showTranslation(result.entry(), result.attribution());
-            else showNotFound(null);
+            if (hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
+            else if (hasEntry(result)) showTranslation(result);
+            else showNotFound(null, null);
         });
         if (mine != lookupId) return;   // a cached answer may already have arrived
         if (started == null) {
             lookupId++;
-            showNotFound(null);
+            showNotFound(null, null);
             return;
         }
         lookup = started;
@@ -881,7 +887,8 @@ public final class WordCard extends LinearLayout {
         addEntries(supplementSection, List.of(result));
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
         senses.addView(supplementSection, ownEntry == null ? 0 : 1);
-        if (chosenBefore) toggle(result, result.senses.get(0));
+        if (chosenBefore && supplement.doubtful()) add.setEnabled(!chosen.isEmpty());
+        else if (chosenBefore) toggle(result, result.senses.get(0));
         scroll.scrollTo(0, 0);
     }
 
@@ -894,13 +901,14 @@ public final class WordCard extends LinearLayout {
         scroll.scrollTo(0, 0);
         saved = false;
         styleTranslate(translateWord, Ui.OUTLINE);
-        showTranslation(result.entry(), result.attribution());
+        showTranslation(result);
     }
 
-    private void showTranslation(WordDict.Entry result, CharSequence translatorLabel) {
+    private void showTranslation(TranslationSource.Result result) {
         showsParts = false;
-        showEntries(List.of(result));
-        if (translatorLabel != null) senses.addView(attribution(translatorLabel));
+        if (result.doubtful()) addEntries(senses, List.of(result.entry()));
+        else showEntries(List.of(result.entry()));
+        if (result.attribution() != null) senses.addView(attribution(result.attribution()));
         message("");
         unknownPhrase = false;
         fileOnly = false;

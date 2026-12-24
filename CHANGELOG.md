@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.4.0 (2026-12-24)
+
+- `MyMemorySource` hides fewer right answers. A line of the shared memory is shown when another line has the same stem, and a
+  scientific word such as `protomolecule` or `spectrographic` when the dictionary or the memory supports its Russian or
+  Ukrainian copy.
+- A single line of the memory which nothing supports is shown apart, "nobody has checked it": none is chosen, and the word is saved
+  without it unless the reader taps it. Indecent lines of the memory are dropped.
+- `TranslationSource.Result` has `doubtful` for such translations. The constructor with two arguments stays.
+
 ## 0.3.0 (2026-12-24)
 
 - `ui.MyMemorySource`: a ready `TranslationSource` that looks up words the dictionary lacks and selected phrases in the free online service

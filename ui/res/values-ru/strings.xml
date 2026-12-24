@@ -86,6 +86,7 @@
     <string name="kit_mymemory_on">MyMemory, через интернет</string>
     <string name="kit_mymemory_off">Выключено</string>
     <string name="kit_mymemory_loading">Ищу в интернете…</string>
+    <string name="kit_mymemory_unchecked">Из общей памяти MyMemory: не проверено</string>
     <string name="kit_mymemory_label">MyMemory, машинный перевод: может ошибаться</string>
     <string name="kit_in_parts">Нет в словаре. По частям:</string>
     <!-- In the order of WordParts.AFFIXES -->

@@ -241,7 +241,8 @@ public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup(Runn
 
 public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request(String text, String sentence, String lang, io.github.bsamsonov.listenreadkit.ui.TranslationSource.Kind kind)
 
-public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry entry, CharSequence attribution)
+public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry entry, CharSequence attribution, boolean doubtful)
+    public Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry, CharSequence)
 
 public final class io.github.bsamsonov.listenreadkit.ui.Ui
     public static final int BIG = 64
@@ -352,6 +353,7 @@ resources
     string kit_mymemory_off
     string kit_mymemory_on
     string kit_mymemory_title
+    string kit_mymemory_unchecked
     string kit_no_ankidroid
     string kit_no_chatgpt
     string kit_no_permission

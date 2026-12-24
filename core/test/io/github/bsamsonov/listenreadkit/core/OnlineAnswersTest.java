@@ -37,6 +37,13 @@ final class OnlineAnswersTest {
         eq(List.of("километры"), answers.get("klicks", "ru"));
         eq(null, answers.get("klicks", "de"));
         eq(List.of(), answers.get("nani", "ru"));   // asked, and there is none
+        eq(List.of(), answers.doubtful("nani", "ru"));
+        answers.putDoubtful("whiny", "ru", List.of("плаксивый"));
+        eq(List.of("плаксивый"), answers.doubtful("whiny", "ru"));
+        eq(List.of(), answers.doubtful("whiny", "uk"));
+        answers.putDoubtful("whiny", "ru", List.of());   // asked again
+        eq(List.of(), answers.doubtful("whiny", "ru"));
+        eq(null, answers.get("whiny", "ru"));   // no answer to rely on
         for (int i = 0; i < OnlineAnswers.CAPACITY - 1; i++) {
             answers.put("w" + i, "ru", List.of());
             answers.get("klicks", "ru");
