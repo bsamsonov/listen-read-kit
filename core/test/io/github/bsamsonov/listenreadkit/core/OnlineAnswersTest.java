@@ -24,6 +24,9 @@ final class OnlineAnswersTest {
         eq("fire control", OnlineAnswers.phrase("fire\ncontrol,"));
         eq("Naomi's ship", OnlineAnswers.phrase("\u201cNaomi\u2019s  ship"));
         eq(null, OnlineAnswers.phrase("10 \u2014 20"));
+        eq("learn C++", OnlineAnswers.phrase("(learn C++)."));   // a sign with a meaning is not a mark around the phrase
+        eq("-5 degrees", OnlineAnswers.phrase("\u2014 -5 degrees\u2026"));
+        eq("by 50%", OnlineAnswers.phrase("- by 50%, "));
         eq(400, OnlineAnswers.phrase("ab ".repeat(133) + "c").length());
         eq(null, OnlineAnswers.phrase("ab ".repeat(134)));
 

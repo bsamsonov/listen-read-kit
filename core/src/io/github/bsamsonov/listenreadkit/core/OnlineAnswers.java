@@ -47,7 +47,7 @@ public final class OnlineAnswers {
      */
     public static String phrase(String selected) {
         String text = selected.replaceAll("[\\s\\h\\v]+", " ").replace('\u2019', '\'')
-                .replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{M}\\p{N}]+$", "");
+                .replaceAll("^(?:(?![#-])[\\s\\p{P}]|-(?!\\d))+|(?:(?![#%])[\\s\\p{P}])+$", "");
         if (text.getBytes(StandardCharsets.UTF_8).length > LONGEST_PHRASE || text.codePoints().noneMatch(Character::isLetter)) return null;
         return text;
     }
