@@ -104,7 +104,8 @@ in AnkiDroid. A renamed note type is not found, and the next save creates a new 
 
 ## Duplicates
 
-A duplicate is a note of the same note type whose field `Word` equals `card.word`, ignoring case.
+A duplicate is a note of the same note type whose field `Word` equals `card.word`, ignoring case,
+the kind of apostrophe and extra spaces.
 
 - All decks are covered, because the search is by note type, not by deck.
 - Notes of other note types are not seen. With the naming of `TargetLang.model`, each language is separate.

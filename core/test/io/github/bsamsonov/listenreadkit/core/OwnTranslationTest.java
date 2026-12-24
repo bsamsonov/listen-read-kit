@@ -13,6 +13,8 @@ final class OwnTranslationTest {
         saveable();
         saving();
         phraseOverLines();
+        correctedAnswer();
+        typedTextStays();
         System.out.println("OwnTranslationTest: OK");
     }
 
@@ -38,6 +40,32 @@ final class OwnTranslationTest {
         } finally {
             Files.deleteIfExists(file);
         }
+    }
+
+    /** A source answers with a straight apostrophe and single spaces; the reader's own translation has the spelling of the book. */
+    private static void correctedAnswer() throws IOException {
+        Path file = Files.createTempFile("own-translation-test", ".tsv");
+        try {
+            Files.delete(file);
+            WordsTsv words = new WordsTsv(file.toFile());
+            LocalDate date = LocalDate.of(2026, 12, 24);
+            String selected = "Don\u2019t  give\n up", asked = OnlineAnswers.phrase(selected);
+            words.add(new Card(asked, "", "не давай вверх", "", ""), date);
+            eq(new WordsTsv.Saved(WordsTsv.Outcome.OTHER, "не давай вверх"),
+                    words.add(new Card(WordActions.line(selected), "", "не сдавайся", "", ""), date));
+            eq(1, words.read().cards().size());
+            eq(true, AnkiFormat.sameWord(AnkiFormat.fields(new Card(asked, "", "не давай вверх", "", "")), WordActions.line(selected)));
+            eq(true, AnkiFormat.sameWord(AnkiFormat.fields(new Card(WordActions.line(selected), "", "", "", "")), asked));
+            eq(false, AnkiFormat.sameWord(AnkiFormat.fields(new Card("cant", "", "", "", "")), "can\u2019t"));
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    /** An answer which comes late, or was asked for, does not take away what the reader has typed. */
+    private static void typedTextStays() {
+        eq(false, WordActions.canReplaceField("не сдавайся"));
+        eq(true, WordActions.canReplaceField(""));
     }
 
     private static void saveable() {

@@ -40,7 +40,7 @@ public final class OwnTranslations {
         synchronized (OwnTranslations.class) {
             byte[] bytes = bytes();
             String text = WordActions.ownTranslation(translation);
-            if (text.isEmpty() || key(word).isEmpty()) return false;
+            if (text.isEmpty() || WordActions.key(word).isEmpty()) return false;
             List<Row> rows = matching(bytes, word, lang);
             List<String> previous = new ArrayList<>();
             for (Row row : rows) previous.add(row.fields[3]);
@@ -87,10 +87,8 @@ public final class OwnTranslations {
         return end;
     }
 
-    private static String key(String word) { return WordActions.line(word).replace('\u2019', '\''); }
-
     private static List<Row> matching(byte[] bytes, String word, String lang) {
-        String key = key(word);
+        String key = WordActions.key(word);
         List<Row> rows = new ArrayList<>();
         for (int start = nextLine(bytes, lineEnd(bytes, 0)), end; start < bytes.length; start = end) {
             int textEnd = lineEnd(bytes, start);
@@ -98,7 +96,7 @@ public final class OwnTranslations {
             String[] fields;
             try {
                 fields = UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes, start, textEnd - start)).toString().split("\t", -1);
-                if (fields.length != 5 || fields[1].isEmpty() || !lang.equals(fields[1]) || !key.equalsIgnoreCase(key(fields[0]))
+                if (fields.length != 5 || fields[1].isEmpty() || !lang.equals(fields[1]) || !key.equalsIgnoreCase(WordActions.key(fields[0]))
                         || key.isEmpty() || WordActions.ownTranslation(fields[3]).isEmpty()) continue;
                 LocalDate.parse(fields[4]);
             } catch (CharacterCodingException | DateTimeParseException e) {

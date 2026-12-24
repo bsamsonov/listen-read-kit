@@ -41,14 +41,16 @@ final class CardColorsTest {
         eq(0, ToolProvider.findFirst("javap").orElseThrow().run(out, out, command.toArray(new String[0])));
         out.flush();
         List<String> late = new ArrayList<>();
-        int calls = 0;
+        int calls = 0, palettes = 0;
         for (String line : code.toString().split("\n")) {
             if (line.contains("listenreadkit/ui/Ui.")) calls++;
+            if (line.contains("listenreadkit/ui/Palette.\"<init>\"")) palettes++;
             // The color of the theme of this moment: directly, or through a helper of Ui which is given no palette
             if (line.contains(".getColor:") || line.matches(".*listenreadkit/ui/Ui\\.(button|bigButton|style|rounded|iconButton|header|withIcon):.*")
                     && !line.contains("Lio/github/bsamsonov/listenreadkit/ui/Palette;")) late.add(line.trim());
         }
         eq(true, calls > 0);   // the code has been read
         eq(List.of(), late);
+        eq(1, palettes);   // the one of the constructor: a second would be of a later theme
     }
 }

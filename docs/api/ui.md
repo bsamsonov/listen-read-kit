@@ -166,7 +166,8 @@ How the card treats your answers:
   if it has any: `shirt` and `-less` for `shirtless`.
 - `done` may be called inside `lookup` for a cached answer. The `Lookup` you return then is ignored.
 - `supplement` adds selectable senses above the dictionary entries and below the reader's own entry when present.
-  A later call replaces the earlier supplement. A `null` or empty result does nothing.
+  A later call replaces the earlier supplement. A `null` or empty result does nothing, nor does any result while
+  the reader's own translation is being typed.
 - `sentenceHint` takes a translation of the whole sentence. The card uses it to choose a dictionary sense. It does so only
   for Russian, for a single word, after the dictionary has answered, and while the reader has not tapped a sense.
   The card does not display the text.

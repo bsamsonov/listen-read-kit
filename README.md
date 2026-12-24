@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.7.0
+git -C kit checkout v0.7.1
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.7.0   # the version you need
+git -C kit checkout v0.7.1   # the version you need
 git add kit
 ```
 
@@ -157,8 +157,9 @@ templates could not be written. It is there only until they are.
 `words.tsv` in the external files directory of the app is UTF-8, separated by tabs, with the header
 `word ipa translation example source added status`. A row for Russian has these seven columns; a row for
 another language has an eighth, the language code. Tabs and line breaks inside a value become spaces, `added`
-is a date as `2026-01-31`, `status` is written as `new`. A duplicate is the same word, ignoring case, in the
-same language: its row is not added again, an empty translation is filled in, another one is left as it is.
+is a date as `2026-01-31`, `status` is written as `new`. A duplicate is the same word, ignoring case,
+the kind of apostrophe and extra spaces, in the same language: its row is not added again, an empty translation
+is filled in, another one is left as it is.
 Rows with other numbers of columns are not read, so columns cannot be added or moved.
 
 After each save the file is copied to Downloads under the export name of the configuration, and the

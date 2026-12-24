@@ -1,9 +1,12 @@
 package io.github.bsamsonov.listenreadkit.core;
 
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 @Internal
 public final class WordActions {
+    private static final Pattern BREAKS = Pattern.compile("\\R|[\\t\\p{Zs}]"), SPACES = Pattern.compile(" {2,}");
+
     private WordActions() {}
 
     public static boolean toAnki(boolean ankiAvailable, boolean fileOnly) {
@@ -19,12 +22,28 @@ public final class WordActions {
 
     /** One line for the file and for Anki alike: with a line break left in one of them a phrase would not find itself in the other. */
     public static String line(String text) {
-        return Whitespace.strip(text.replaceAll("\\R|[\\t\\p{Zs}]", " "));
+        return Whitespace.strip(BREAKS.matcher(text).replaceAll(" "));
+    }
+
+    /**
+     * What a word or a phrase is recognized by among the saved ones, to be compared ignoring case: a book has typographic
+     * apostrophes and may have two spaces in a row, the answer of an online source has neither.
+     */
+    static String key(String word) {
+        return SPACES.matcher(line(word)).replaceAll(" ").replace('\u2019', '\'');
     }
 
     /** With the field for an own translation open: a phrase needs one, a single word can go to the file without it. */
     public static boolean canSave(boolean phrase, String ownTranslation) {
         return !phrase || !ownTranslation.isEmpty();
+    }
+
+    /**
+     * Whether an answer of a source may take the place of the open field for an own translation: what is typed there stays.
+     * The answer may have been asked for before the field was opened.
+     */
+    public static boolean canReplaceField(String ownTranslation) {
+        return ownTranslation.isEmpty();
     }
 
     /** {@code stopped}: AnkiDroid refused a word (gone, no access, provider error), so the rest was not tried. */

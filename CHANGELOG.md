@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.7.1 (2026-12-24)
+
+- An answer of `TranslationSource.translate` no longer closes the Own translation field when something is typed there. It may have been
+  asked for before the field was opened, and with the question about AnkiDroid on the screen it was saved instead of the typed text.
+- A word is recognized among the saved ones with either apostrophe (`don’t`, `don't`) and with any number of spaces inside a phrase:
+  in `words.tsv`, in AnkiDroid and in the reader's own translations. The answer of MyMemory and the reader's correction of it were
+  two notes before.
+
 ## 0.7.0 (2026-12-24)
 
 - The "Own translation" button stands under the answer of a `TranslationSource` too, for a word or a phrase the dictionary lacks:

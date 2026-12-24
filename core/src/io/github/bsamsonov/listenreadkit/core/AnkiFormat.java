@@ -63,10 +63,10 @@ public final class AnkiFormat {
     public static boolean sameWord(String fields, int index, String word) {
         List<String> values = names(fields);
         if (index >= values.size()) return false;
-        return values.get(index).replace("&lt;", "<").replace("&gt;", ">")
+        String value = values.get(index).replace("&lt;", "<").replace("&gt;", ">")
                 .replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'")
-                .replace("&apos;", "'").replace("&#31;", SEPARATOR).replace("&amp;", "&")
-                .equalsIgnoreCase(word);
+                .replace("&apos;", "'").replace("&#31;", SEPARATOR).replace("&amp;", "&");
+        return WordActions.key(value).equalsIgnoreCase(WordActions.key(word));
     }
 
     private static String escape(String text) {

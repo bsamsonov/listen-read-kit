@@ -868,7 +868,7 @@ public final class WordCard extends LinearLayout {
         else if (ownEntry != null || !dictionaryEntries.isEmpty()) {
             if (!typing()) addSupplement(result);
         }
-        else showSupplement(result);
+        else if (WordActions.canReplaceField(ownText())) showSupplement(result);
     }
 
     /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */

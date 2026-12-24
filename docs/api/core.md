@@ -256,7 +256,7 @@ The result of adding a card with `AnkiDroid.add` of the `anki` module.
 | Value | Meaning |
 |---|---|
 | `ADDED` | The note was added |
-| `DUPLICATE` | The note type already has this word, ignoring case |
+| `DUPLICATE` | The note type already has this word, ignoring case, the kind of apostrophe and extra spaces |
 | `NO_ANKIDROID` | AnkiDroid is not available to the app |
 | `NO_PERMISSION` | The app does not have the AnkiDroid permission |
 | `FAILED` | Any other failure, for example a blank translation |

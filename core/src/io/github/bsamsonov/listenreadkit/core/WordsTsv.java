@@ -92,7 +92,7 @@ public final class WordsTsv {
 
     /** The line of the word, one with a translation before one without; null if there is none. */
     private static Row find(byte[] bytes, String word, String lang) {
-        String key = clean(word);
+        String key = WordActions.key(clean(word));
         Row empty = null;
         for (int start = 0, end; start < bytes.length; start = end + 1) {
             end = start;
@@ -100,7 +100,7 @@ public final class WordsTsv {
             String line = new String(bytes, start, end - start, UTF_8);
             if (HEADER.equals(line)) continue;
             String[] columns = line.split("\t", -1);
-            if (!complete(columns) || !key.equalsIgnoreCase(columns[0]) || !lang.equals(lang(columns))) continue;
+            if (!complete(columns) || !key.equalsIgnoreCase(WordActions.key(columns[0])) || !lang.equals(lang(columns))) continue;
             // Counted in bytes: the line may hold broken UTF-8, which does not survive decoding
             int from = start;
             for (int tabs = 0; tabs < 2; from++) if (bytes[from] == '\t') tabs++;
