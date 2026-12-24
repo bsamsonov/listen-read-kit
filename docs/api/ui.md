@@ -151,7 +151,7 @@ See [Translation extension](../../README.md#translation-extension) for the overv
 |---|---|
 | `Request` | `text()` the word, phrase or sentence; `sentence()` the whole sentence; `lang()` the code of the translation language, such as `ru` or `de`; `kind()` |
 | `Kind` | `WORD`, `PHRASE`, `SENTENCE` |
-| `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none |
+| `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none; `doubtful()` for translations nobody has checked: the card chooses none, and the word can be saved without them |
 | `Lookup` | `cancel()` an action, not `null`; `loadingMessage()` shown in the card, may be `null` |
 
 How the card treats your answers:

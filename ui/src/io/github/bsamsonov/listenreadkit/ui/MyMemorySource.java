@@ -63,7 +63,7 @@ public final class MyMemorySource implements TranslationSource {
         if (word == null) return null;
         List<String> kept = ANSWERS.get(word, request.lang());
         if (kept != null) {
-            done.accept(result(word, kept));
+            done.accept(result(word, kept, ANSWERS.doubtful(word, request.lang())));
             return new Lookup(() -> {}, null);
         }
         if (ANSWERS.isPaused(SystemClock.elapsedRealtime())) return null;
@@ -79,11 +79,14 @@ public final class MyMemorySource implements TranslationSource {
         return false;
     }
 
-    private Result result(String word, List<String> translations) {
+    /** The doubtful ones only if there is nothing better. */
+    private Result result(String word, List<String> good, List<String> doubtful) {
+        List<String> translations = good.isEmpty() ? doubtful : good;
         if (translations.isEmpty()) return null;
         List<WordDict.Sense> senses = new ArrayList<>();
         for (String t : translations) senses.add(new WordDict.Sense("", "", t));
-        return new Result(new WordDict.Entry(word, senses), app.getString(R.string.kit_mymemory_label));
+        return new Result(new WordDict.Entry(word, senses), app.getString(good.isEmpty() ? R.string.kit_mymemory_unchecked
+                : R.string.kit_mymemory_label), good.isEmpty());
     }
 
     /** One request. It ends on the main thread, once: with an answer, by the limit of time or by the card. */
@@ -91,7 +94,7 @@ public final class MyMemorySource implements TranslationSource {
         private final String word, lang;
         private final boolean phrase;
         private final Consumer<Result> done;
-        private final Runnable late = () -> finish(null);
+        private final Runnable late = () -> finish(null, List.of());
         private Future<?> task;   // main thread only
         private volatile boolean ended;
         private volatile HttpURLConnection connection;
@@ -113,13 +116,13 @@ public final class MyMemorySource implements TranslationSource {
             if (open != null) DISCONNECT.execute(open::disconnect);
         }
 
-        private void finish(List<String> translations) {
+        private void finish(List<String> translations, List<String> doubtful) {
             if (ended) return;
             end();
-            done.accept(translations == null ? null : result(word, translations));
+            done.accept(translations == null ? null : result(word, translations, doubtful));
         }
 
-        private void deliver(List<String> translations) { main.post(() -> finish(translations)); }
+        private void deliver(List<String> translations, List<String> doubtful) { main.post(() -> finish(translations, doubtful)); }
 
         void ask() {
             List<OnlineVariants.Match> matches = null;
@@ -130,30 +133,32 @@ public final class MyMemorySource implements TranslationSource {
             }
             if (ended) return;
             if (matches == null) {
-                deliver(null);
+                deliver(null, List.of());
                 return;
             }
             if (phrase) {
                 List<String> translations = OnlineVariants.ofPhrase(word, lang, matches);
                 ANSWERS.put(word, lang, translations);
-                deliver(translations);
+                deliver(translations, List.of());
                 return;
             }
             List<OnlineVariants.Match> answer = matches;
             // The dictionary is open on this thread only.
             WordCard.WORKER.execute(() -> {
                 if (ended) return;
-                List<String> translations = null;
+                List<String> translations = null, doubtful = List.of();
                 try {
                     Dicts.Opened opened = WordCard.dict(app);
                     if (opened.lang().equals(lang)) {
                         translations = OnlineVariants.plausible(word, lang, answer, opened.dict());
+                        if (translations.isEmpty()) doubtful = OnlineVariants.doubtful(word, lang, answer, opened.dict());
+                        ANSWERS.putDoubtful(word, lang, doubtful);
                         ANSWERS.put(word, lang, translations);
                     }
                 } catch (IOException | RuntimeException e) {
                     Log.e(TAG, "dictionary", e);
                 }
-                deliver(translations);
+                deliver(translations, doubtful);
             });
         }
 

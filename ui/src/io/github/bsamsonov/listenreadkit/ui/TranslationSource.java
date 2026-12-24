@@ -14,8 +14,14 @@ public interface TranslationSource {
     /** The requested text, its full containing sentence and the dictionary's target language code. */
     record Request(String text, String sentence, String lang, Kind kind) {}
 
-    /** An entry with its senses in display order and a localized attribution (null to omit the label). */
-    record Result(WordDict.Entry entry, CharSequence attribution) {}
+    /**
+     * An entry with its senses in display order and a localized attribution (null to omit the label). {@code doubtful}: nobody
+     * has checked the translations, so the card chooses none of them and still calls the word unknown.
+     */
+    record Result(WordDict.Entry entry, CharSequence attribution, boolean doubtful) {
+        /** Translations to rely on: the card chooses the first one. */
+        public Result(WordDict.Entry entry, CharSequence attribution) { this(entry, attribution, false); }
+    }
 
     /** A cancellable lookup and its localized loading message, which may be null for a completed lookup. */
     record Lookup(Runnable cancel, CharSequence loadingMessage) {}

@@ -2,6 +2,9 @@ package io.github.bsamsonov.listenreadkit.core;
 
 import io.github.bsamsonov.listenreadkit.core.OnlineVariants.Match;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -12,7 +15,7 @@ import static io.github.bsamsonov.listenreadkit.core.Assertions.eq;
 final class OnlineVariantsTest {
     private static final Set<String> KNOWN = Set.of("юмор", "гидропоника", "рок");
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         eq(List.of("неиспользуемый"), ru("disused", memory("."), machine("неиспользуемый")));
         eq(List.of("парализованный"), ru("paralysed", memory("PARALICH"), machine("парализованный")));
         eq(List.of("звенеть", "Джэнгл-поп"), ru("jangle", memory("Джэнгл-поп"), machine("звенеть")));
@@ -52,6 +55,8 @@ final class OnlineVariantsTest {
         eq(List.of("навязчивый", "Одержимым"), ru("obsessive", new Match("Obsessive.", "Одержимым.", false), machine("навязчивый")));
         eq(List.of(), OnlineVariants.plausible("jangle", "de", List.of(memoryOf("jangle", "Geklimper")), t -> true));
         phrases();
+        supported();
+        doubtful();
         System.out.println("OnlineVariantsTest: ok");
     }
 
@@ -67,6 +72,65 @@ final class OnlineVariantsTest {
         }
         eq(List.of("le vaisseau OPA ship"), OnlineVariants.ofPhrase("OPA ship", "fr", List.of(new Match("OPA ship", "le vaisseau OPA ship", true))));
         eq(List.of(), OnlineVariants.ofPhrase("OPA ship", "fr", List.of(new Match("OPA ship", "OPA Ship", true))));
+    }
+
+    /** Lines of the memory which support each other, and copied words which are translations. */
+    private static void supported() throws IOException {
+        eq(List.of("при кровотечении", "Кровотечение"), ru("hemorrhagic", memory("шок"), memory("при кровотечении;"), memory("Кровотечение")));
+        eq(List.of("Извлечение", "извлечения"), ru("retrieval", memory("заказа"), memory("Извлечение"), new Match("retrieval,", "извлечения,", false)));
+        eq(List.of("Смягчитель"), ru("emollient", memory("Смягчитель"), new Match("Emollient additive", "Смягчающая добавка", false)));
+        eq(List.of(), ru("emollient", memory("Смягчитель"), new Match("Emollients", "Смягчающая добавка", false)));
+        eq(List.of(), ru("hippos", memory("Гиппос"), new Match("Hippos:", "Бегемоты:", false)));
+        // People write the copied word in their texts, and not as a name.
+        eq(List.of("апвеллинг"), ru("upwelling", machine("апвеллинг"),
+                new Match("Oceanic upwelling was unlikely.", "Океанический апвеллинг вряд ли был.", false)));
+        eq(List.of(), ru("kenon", machine("кенон"), new Match("Lake Kenon is there.", "Там озеро Кенон.", false)));
+        // A part of the word is a word of the dictionary, and its translation is there.
+        WordDict dict = dict("archipelago:noun:архипелаг", "cock:noun:петух, половой орган", "fuck:verb:трахать",
+                "graphic:adjective:графический", "kit:noun:аптечка, шок, секунда", "magic:noun:магия",
+                "molecule:noun:молекула", "naked:adjective:голый, обнажённый", "organ:noun:орган", "whiner:noun:плаксивый");
+        for (String[] real : new String[][]{{"protomolecule", "протомолекула"}, {"protomolecule's", "протомолекулы"}, {"archipelagons", "архипелаги"},
+                {"steganographic", "стеганографический"}}) {
+            eq(List.of(real[1]), OnlineVariants.plausible(real[0], "ru", List.of(new Match(real[0], real[1], true)), dict));
+        }
+        for (String[] copy : new String[][]{{"guzzlas", "гуззласы"}, {"kagh", "каг"}, {"mechreft", "мехрефт"}, {"cargish", "каргишский"}}) {
+            eq(List.of(), OnlineVariants.plausible(copy[0], "ru", List.of(new Match(copy[0], copy[1], true)), dict));
+        }
+        // The memory says it twice and it is still not shown.
+        for (String rude : List.of("обнаженный", "Обнажённого", "трахать")) eq(List.of(), OnlineVariants.plausible("medkit", "ru", twice(rude), dict));
+        for (String good : List.of("аптечка", "половина", "орган")) eq(List.of(good), OnlineVariants.plausible("medkit", "ru", twice(good), dict));
+    }
+
+    /** One word of the memory with no support: shown apart, if the dictionary uses it. */
+    private static void doubtful() throws IOException {
+        WordDict dict = dict("kit:noun:аптечка, шок, до", "naked:adjective:голый", "whiner:noun:плаксивый, нытик, раз, два, три, четыре, пять");
+        eq(List.of("аптечка"), doubtful("medkit", dict, memory("medkit"), memory("АПТЕЧКА"), memory("Медкомплект"), machine("шок")));
+        eq(List.of("плаксивый"), doubtful("whiny", dict, memory("плаксивый"), new Match("Why I'm so whiny?", "нытик", false)));
+        eq(List.of(), doubtful("whiny", dict, memory("голый"), memory("плаксивый нытик"), memory("Гиппос"), memory("до"), memory("ХХХ")));
+        eq(List.of(), doubtful("pre", dict, memory("шок")));
+        eq(List.of("плаксивый", "нытик", "четыре"), doubtful("whiny", dict, memory("плаксивый"), memory("нытик"), memory("Нытик"), memory("четыре"), memory("пять")));
+        eq(List.of(), OnlineVariants.doubtful("whiny", "de", List.of(memoryOf("whiny", "weinerlich")), dict));
+    }
+
+    private static List<String> doubtful(String word, WordDict dict, Match... matches) {
+        List<Match> list = new ArrayList<>();
+        for (Match m : matches) list.add(m.segment().isEmpty() ? new Match(word, m.translation(), m.machine()) : m);
+        return OnlineVariants.doubtful(word, "ru", list, dict);
+    }
+
+    private static List<Match> twice(String text) { return List.of(memoryOf("medkit", text), memoryOf("Medkit", text)); }
+
+    /** Each line is word:part of speech:translations, in the order of the words. */
+    private static WordDict dict(String... lines) throws IOException {
+        File file = File.createTempFile("dict", ".tsv");
+        file.deleteOnExit();
+        StringBuilder rows = new StringBuilder();
+        for (String line : lines) {
+            String[] f = line.split(":");
+            rows.append(String.join("\t", f[0], f[0], f[1], "", f[2])).append('\n');
+        }
+        Files.writeString(file.toPath(), rows);
+        return new WordDict(file);
     }
 
     private static Match machine(String text) { return new Match("", text, true); }

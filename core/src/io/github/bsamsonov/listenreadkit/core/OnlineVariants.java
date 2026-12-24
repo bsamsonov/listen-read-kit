@@ -1,5 +1,7 @@
 package io.github.bsamsonov.listenreadkit.core;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,20 +31,97 @@ public final class OnlineVariants {
     /** Languages in Cyrillic letters: a Latin letter there means that the word was not translated. */
     private static final Set<String> CYRILLIC = Set.of("ru", "uk");
 
+    /** The shortest beginning by which two forms of a word are taken for one. */
+    private static final int STEM = 5;
+    /** A shorter word or answer is an abbreviation of anything. */
+    private static final int SHORTEST_DOUBTFUL = 4;
+    private static final int DOUBTFUL_LIMIT = 3;
+    /** What the memory must not say about an innocent word. The dictionary gives these words in its language. */
+    private static final List<String> RUDE = List.of("anus", "arse", "bitch", "boob", "cock", "cunt", "dick", "erotic", "faggot", "fuck",
+            "naked", "nude", "orgasm", "penis", "porn", "pornography", "prostitute", "pussy", "sex", "sexual", "shit", "slut", "tits",
+            "vagina", "wank", "whore");
+
+    /** What the rules ask the dictionary. */
+    interface Known {
+        /** Whether the dictionary uses the text in its translations. */
+        boolean text(String text);
+        /** The translations of the word itself or of its base form, a line for each sense; empty if there is none. */
+        default List<String> of(String word) { return List.of(); }
+        /** Whether a line of the memory is indecent. */
+        default boolean rude(String text) { return false; }
+    }
+
     private OnlineVariants() {}
 
     /** The translations of {@code word} which {@code dict}, the dictionary of {@code lang}, does not contradict. Not for the main thread. */
     public static List<String> plausible(String word, String lang, List<Match> matches, WordDict dict) {
-        return plausible(word, lang, matches, dict::translatesInto);
+        return plausible(word, lang, matches, known(dict));
+    }
+
+    /**
+     * When there is nothing {@link #plausible}: single lines of the memory which look like a translation, though nothing supports
+     * them. Two of three are right, so the reader must see that nobody has checked them. Not for the main thread.
+     */
+    public static List<String> doubtful(String word, String lang, List<Match> matches, WordDict dict) {
+        return doubtful(word, lang, matches, known(dict));
+    }
+
+    private static Known known(WordDict dict) {
+        return new Known() {
+            private Set<String> rude;
+
+            @Override public boolean text(String text) { return dict.translatesInto(text); }
+
+            @Override public List<String> of(String word) {
+                try {
+                    List<String> lines = new ArrayList<>();
+                    // As a name: a word made up with un- is no evidence.
+                    for (WordDict.Entry e : dict.lookup(word, true)) {
+                        for (WordDict.Sense s : e.senses) lines.add(s.translations);
+                    }
+                    return lines;
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+
+            @Override public boolean rude(String text) {
+                if (rude == null) {
+                    rude = new HashSet<>();
+                    for (String word : RUDE) {
+                        for (String line : of(word)) {
+                            for (String one : line.split("[,;]")) if (tokens(one).size() == 1) rude.addAll(tokens(one));
+                        }
+                    }
+                }
+                return tokens(text).stream().anyMatch(t -> rude.stream().anyMatch(r -> r.equals(t) || sameStem(r, t) && 3 * common(r, t) >= 2 * Math.max(r.length(), t.length())));
+            }
+        };
+    }
+
+    static List<String> doubtful(String word, String lang, List<Match> matches, Known known) {
+        String wanted = plain(word);
+        Map<String, String> found = new LinkedHashMap<>();
+        if (wanted.length() < SHORTEST_DOUBTFUL) return List.of();
+        for (Match m : matches) {
+            if (m.machine() || m.translation() == null || m.segment() == null || !plain(m.segment()).equals(wanted)) continue;
+            String text = clean(m);
+            if (text == null || text.indexOf(' ') >= 0 || !translated(wanted, text, lang, known::text)) continue;
+            String lower = text.toLowerCase(Locale.ROOT);
+            if (found.size() < DOUBTFUL_LIMIT && text.length() >= SHORTEST_DOUBTFUL && known.text(lower) && !known.rude(lower)) found.putIfAbsent(lower, text);
+        }
+        return List.copyOf(found.values());
     }
 
     /**
      * Up to {@link #LIMIT} translations, the machine's first; empty if there is no plausible one. {@code known} says whether
      * the dictionary uses a text in its translations: it tells a real cognate from a word copied in Cyrillic letters.
      * A line of the memory needs support, as anybody could have put it there (pre: "a naked teenager"): a translation of the
-     * machine beside it if it is as short as the word, another line which says the same, or the same sound.
+     * machine beside it if it is as short as the word, another line which says the same or uses the same stem for the word, or
+     * the same sound. A word copied in Cyrillic letters is a translation also if people write so in the lines of the memory, or
+     * if a part of the word has its translation there (protomolecule: molecule).
      */
-    static List<String> plausible(String word, String lang, List<Match> matches, Predicate<String> known) {
+    static List<String> plausible(String word, String lang, List<Match> matches, Known known) {
         String wanted = plain(word);
         List<String> found = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -52,7 +131,9 @@ public final class OnlineVariants {
             if (m.translation() == null || m.segment() == null) continue;
             if (!plain(m.segment()).equals(wanted)) continue;   // the memory also gives similar words
             String text = clean(m);
-            if (text == null || !translated(wanted, text, lang, known)) continue;
+            if (text == null) continue;
+            if (!translated(wanted, text, lang, known::text)
+                    && !(m.machine() && CYRILLIC.contains(lang) && cyrillic(text) && (written(wanted, text, matches) || inParts(wanted, text, known)))) continue;
             if (!m.machine()) {
                 memory.add(text);
                 times.merge(text.toLowerCase(Locale.ROOT), 1, Integer::sum);
@@ -63,8 +144,8 @@ public final class OnlineVariants {
             String lower = text.toLowerCase(Locale.ROOT);
             // A text of the same sound has already been found in the dictionary.
             boolean supported = machine && lower.split(" ").length <= letters(wanted).split(" ").length
-                    || times.get(lower) > 1 || CYRILLIC.contains(lang) && sameSound(wanted, lower);
-            if (supported && seen.add(lower)) found.add(text);
+                    || times.get(lower) > 1 || CYRILLIC.contains(lang) && (sameSound(wanted, lower) || echoed(wanted, text, matches));
+            if (supported && !known.rude(lower) && seen.add(lower)) found.add(text);
         }
         return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
     }
@@ -91,6 +172,77 @@ public final class OnlineVariants {
         return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
     }
 
+    /** Whether another line of the memory which has the word uses the same stem as {@code text}. */
+    private static boolean echoed(String word, String text, List<Match> matches) {
+        List<String> own = tokens(text);
+        for (Match m : matches) {
+            if (!about(word, m)) continue;
+            List<String> other = tokens(m.translation());
+            if (!other.equals(own) && other.stream().anyMatch(t -> own.stream().anyMatch(o -> sameStem(o, t)))) return true;
+        }
+        return false;
+    }
+
+    /** Whether the memory has a copied word inside a text, and not as a name. */
+    private static boolean written(String word, String text, List<Match> matches) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (Match m : matches) {
+            if (!about(word, m) || plain(m.segment()).equals(word)) continue;
+            for (String t : m.translation().split("[^\\p{L}]+")) {
+                if (t.equals(t.toLowerCase(Locale.ROOT)) && sameStem(lower, t)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean about(String word, Match m) {
+        return !m.machine() && m.translation() != null && m.segment() != null
+                && (" " + letters(plain(m.segment())) + " ").contains(" " + letters(word) + " ");
+    }
+
+    /** Whether the beginning or the end of the word, half of it or more, is a word whose translation is there in {@code text}. */
+    private static boolean inParts(String word, String text, Known known) {
+        String w = word.endsWith("'s") ? word.substring(0, word.length() - 2) : word, lower = text.toLowerCase(Locale.ROOT);
+        for (int n = w.length() - 1; n >= Math.max(STEM, (w.length() + 1) / 2); n--) {
+            for (String t : stems(known.of(w.substring(w.length() - n)))) {
+                int at = lower.lastIndexOf(t);
+                if (at > 0 && lower.length() - at - t.length() <= 3) return true;
+            }
+            for (String t : stems(known.of(w.substring(0, n)))) if (lower.startsWith(t)) return true;
+        }
+        return false;
+    }
+
+    /** The words of the translations without their endings, those which are long enough to mean something. */
+    private static Set<String> stems(List<String> lines) {
+        Set<String> stems = new HashSet<>();
+        for (String line : lines) {
+            for (String t : tokens(line)) {
+                String stem = t.replaceAll("[\u0430\u0435\u0438\u0439\u043e\u0443\u044b\u044c\u044f\u0456]{1,2}$", "");
+                if (stem.length() >= STEM) stems.add(stem);
+            }
+        }
+        return stems;
+    }
+
+    private static List<String> tokens(String text) {
+        List<String> tokens = new ArrayList<>();
+        for (String t : text.toLowerCase(Locale.ROOT).replace('\u0451', '\u0435').split("[^\\p{L}\\p{M}]+")) if (!t.isEmpty()) tokens.add(t);
+        return tokens;
+    }
+
+    /** Two forms of a word or two words of one root: the same beginning, half of the shorter one or more. */
+    private static boolean sameStem(String a, String b) {
+        int n = common(a, b);
+        return n >= STEM && 2 * n >= Math.min(a.length(), b.length());
+    }
+
+    private static int common(String a, String b) {
+        int n = 0;
+        while (n < a.length() && n < b.length() && a.charAt(n) == b.charAt(n)) n++;
+        return n;
+    }
+
     /** One line without the marks around it, null if it is no translation of a word. */
     private static String clean(Match m) {
         String text = m.translation().replaceAll("[\\s\\h\\v]+", " ").trim();
@@ -105,8 +257,12 @@ public final class OnlineVariants {
     private static boolean translated(String word, String text, String lang, Predicate<String> known) {
         String lower = text.toLowerCase(Locale.ROOT);
         if (!CYRILLIC.contains(lang)) return !(" " + letters(plain(lower)) + " ").contains(" " + letters(word) + " ");
-        if (lower.codePoints().anyMatch(c -> Character.isLetter(c) && Character.UnicodeScript.of(c) != Character.UnicodeScript.CYRILLIC)) return false;
+        if (!cyrillic(lower)) return false;
         return !sameSound(word, lower) || known.test(lower);
+    }
+
+    private static boolean cyrillic(String text) {
+        return text.codePoints().noneMatch(c -> Character.isLetter(c) && Character.UnicodeScript.of(c) != Character.UnicodeScript.CYRILLIC);
     }
 
     /** Words with one space between them: a hyphen may be written either way. */

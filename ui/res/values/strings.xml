@@ -87,6 +87,7 @@
     <string name="kit_mymemory_on">MyMemory, over the Internet</string>
     <string name="kit_mymemory_off">Off</string>
     <string name="kit_mymemory_loading">Looking online…</string>
+    <string name="kit_mymemory_unchecked">From the shared memory of MyMemory: nobody has checked it</string>
     <string name="kit_mymemory_label">MyMemory, machine translation: it may be wrong</string>
     <string name="kit_in_parts">Not in the dictionary. Its parts:</string>
     <!-- In the order of WordParts.AFFIXES -->
