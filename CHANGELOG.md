@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.4.1 (2026-12-24)
+
+- The translation buttons open the small window of the Google Translate app with the text for every language of the reader. For a
+  language other than Russian the app used to open empty. The window keeps its own languages: the reader chooses them there.
+
 ## 0.4.0 (2026-12-24)
 
 - `MyMemorySource` hides fewer right answers. A line of the shared memory is shown when another line has the same stem, and a

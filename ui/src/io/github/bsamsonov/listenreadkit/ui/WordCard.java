@@ -1179,15 +1179,15 @@ public final class WordCard extends LinearLayout {
         if (translationSource != null) translationSource.close();
     }
 
-    /** The requested text in Google Translate. */
+    /**
+     * The requested text in the small window of Google Translate over the book. The window keeps its own languages, the reader chooses
+     * them there. The app catches the address of the site too, but opens it empty: the site is only for a phone without the app.
+     */
     private void translate(String text) {
         if (words == null) return;
         try {
-            Intent intent = TargetLang.isBuiltIn(lang)
-                    ? new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
-                            .putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-                    : new Intent(Intent.ACTION_VIEW, translateUri(text, lang));
-            activity.startActivity(intent.setPackage(TRANSLATOR));
+            activity.startActivity(new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setPackage(TRANSLATOR)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true));
         } catch (ActivityNotFoundException e) {
             try {
                 activity.startActivity(new Intent(Intent.ACTION_VIEW, translateUri(text, lang)));
