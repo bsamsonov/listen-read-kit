@@ -69,6 +69,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * The lower half of the screen: senses of the tapped word, marked in the text above. The chosen senses (the first one unless
@@ -85,9 +86,10 @@ public final class WordCard extends LinearLayout {
     private static final String TRANSLATOR = "com.google.android.apps.translate";
     private static final String CHATGPT = "com.openai.chatgpt";
 
-    /** What one app differs in; {@link #builder()} requires every value except ownExportName. */
+    /** What one app differs in; {@link #builder()} requires every value except ownExportName and modelNames. */
     public static final class Config {
         private final String defaultDeck, modelName, tags, exportName, ownExportName;
+        private final UnaryOperator<String> modelNames;
         private final int closeLabel;
 
         private Config(Builder b) {
@@ -96,6 +98,7 @@ public final class WordCard extends LinearLayout {
             tags = required(b.tags, "tags");
             exportName = required(b.exportName, "exportName");
             ownExportName = b.ownExportName;
+            modelNames = b.modelNames;
             if (b.closeLabel == 0) throw new IllegalStateException("WordCard.Config: closeLabel is not set");
             closeLabel = b.closeLabel;
         }
@@ -109,6 +112,11 @@ public final class WordCard extends LinearLayout {
 
         public String defaultDeck() { return defaultDeck; }
         public String modelName() { return modelName; }
+        /** The Anki note type for the translation language, a code such as "uk". */
+        public String modelName(String lang) {
+            String own = modelNames == null ? null : modelNames.apply(lang);
+            return own == null ? TargetLang.model(modelName, lang) : own;
+        }
         public String tags() { return tags; }
         public String exportName() { return exportName; }
         public String ownExportName() { return ownExportName; }
@@ -116,6 +124,7 @@ public final class WordCard extends LinearLayout {
 
         public static final class Builder {
             private String defaultDeck, modelName, tags, exportName, ownExportName;
+            private UnaryOperator<String> modelNames;
             private int closeLabel;
 
             private Builder() {}
@@ -124,6 +133,11 @@ public final class WordCard extends LinearLayout {
             public Builder defaultDeck(String value) { defaultDeck = value; return this; }
             /** The Anki note type of Russian; other languages add their name to it. */
             public Builder modelName(String value) { modelName = value; return this; }
+            /**
+             * Optional, for an app whose readers have note types with other names already: the name for the code of a translation
+             * language, null for the usual one. Two languages must not share a name.
+             */
+            public Builder modelNames(UnaryOperator<String> byLang) { modelNames = byLang; return this; }
             /** Anki tags, separated by spaces. */
             public Builder tags(String value) { tags = value; return this; }
             /** The name of the copy of words.tsv in Downloads. */
@@ -1026,7 +1040,7 @@ public final class WordCard extends LinearLayout {
         String copy = export(c, config.exportName(), false, out -> Files.copy(file.toPath(), out));
         if (card.translation.isEmpty()) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation));
         if (!ankiAvailable) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
-        String model = TargetLang.model(config.modelName(), card.lang);
+        String model = config.modelName(card.lang);
         switch (new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card)) {
             case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
             case DUPLICATE:

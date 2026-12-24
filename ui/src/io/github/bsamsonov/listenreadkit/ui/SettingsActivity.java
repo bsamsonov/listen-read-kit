@@ -338,7 +338,7 @@ public abstract class SettingsActivity extends ThemedActivity {
                 WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
                 return WordActions.transfer(rows, card -> {
                     String deck = TargetLang.deck(saved, config.defaultDeck(), card.lang);
-                    return new AnkiDroid(app, deck, TargetLang.model(config.modelName(), card.lang),
+                    return new AnkiDroid(app, deck, config.modelName(card.lang),
                             config.tags(), card.lang).add(card);
                 });
             } catch (IOException error) {

@@ -289,6 +289,7 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config
     public String defaultDeck()
     public String exportName()
     public String modelName()
+    public String modelName(String)
     public String ownExportName()
     public String tags()
 
@@ -298,6 +299,7 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.B
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder defaultDeck(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder exportName(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelName(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelNames(java.util.function.UnaryOperator<String>)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder ownExportName(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder tags(String)
 

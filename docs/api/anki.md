@@ -61,7 +61,7 @@ share its decks and note types:
 public static AnkiDroid forCard(Context context, WordCard.Config config, Card card) {
     SharedPreferences settings = context.getSharedPreferences(WordCard.PREFS, Context.MODE_PRIVATE);
     String deck = TargetLang.deck(settings.getAll(), config.defaultDeck(), card.lang);
-    String noteType = TargetLang.model(config.modelName(), card.lang);
+    String noteType = config.modelName(card.lang);
     return new AnkiDroid(context, deck, noteType, config.tags(), card.lang);
 }
 ```

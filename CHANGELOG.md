@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.5.0 (2026-12-24)
+
+- `WordCard.Config.Builder.modelNames` gives the Anki note types of the translation languages names of the app's own, and
+  `Config.modelName(lang)` returns the one in use. An app that moves to the kit keeps the note types its readers have, and the
+  check for duplicates sees their old notes. Without it the names are as before.
+
 ## 0.4.1 (2026-12-24)
 
 - The translation buttons open the small window of the Google Translate app with the text for every language of the reader. For a

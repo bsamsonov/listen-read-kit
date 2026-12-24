@@ -126,6 +126,7 @@ naming the first required value that is not set. Empty strings are not rejected.
 |---|---|---|
 | `defaultDeck` | `defaultDeck()` | The Anki deck until the reader names another. Other languages add their name |
 | `modelName` | `modelName()` | The Anki note type. Other languages add their name |
+| `modelNames` (optional) | `modelName(String lang)` | A function from the code of a language to its note type, for an app whose readers have note types with other names already. It wins over `modelName`; null means the usual name. Two languages must not share a name |
 | `tags` | `tags()` | Anki tags, separated by spaces |
 | `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
 | `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. Default `null` means no copy |
