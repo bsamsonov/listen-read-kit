@@ -5,10 +5,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ## 0.6.0 (2026-12-24)
 
 - `WordCard.Config.Builder.saveIsMain(true)` makes the save button of the card the filled and wide one, and the close button the
-  pale and narrow one. While the dictionary lacks the word, only the translate button is filled. Without it the card is as before.
+  pale and narrow one. When no translation has been found, only the translate button is filled. Without it the card is as before.
 - `Words.at` is public: the word at a place in the text, or none.
 - `TranslationLanguage.code` gives the code of the translation language in use, and `isInstalled` tells whether a language has
   its dictionary on the phone.
+- The documentation says that the function of `modelNames` is called on worker threads, and that a host takes the note type of the
+  card from `Config.modelName(lang)`.
 
 ## 0.5.0 (2026-12-24)
 

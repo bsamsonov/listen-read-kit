@@ -54,8 +54,8 @@ The constructors do not check the names. Pass non-null strings.
 
 `add` names the two card templates after `card.lang`, `EN -> DE` and `DE -> EN` for `de`. `deckName` and
 `modelName` are yours to choose: a note type with notes of another language gives `NOTE_TYPE_CHANGED`. The word card
-of the kit derives the names with `TargetLang.deck` and `TargetLang.model` (see [core.md](core.md)). Do the same to
-share its decks and note types:
+of the kit takes the deck from `TargetLang.deck` (see [core.md](core.md)) and the note type from `Config.modelName(lang)`,
+which knows the names given to `modelNames`. Do the same to share its decks and note types:
 
 ```java
 public static AnkiDroid forCard(Context context, WordCard.Config config, Card card) {

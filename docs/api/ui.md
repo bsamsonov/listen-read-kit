@@ -126,12 +126,12 @@ naming the first required value that is not set. Empty strings are not rejected.
 |---|---|---|
 | `defaultDeck` | `defaultDeck()` | The Anki deck until the reader names another. Other languages add their name |
 | `modelName` | `modelName()` | The Anki note type. Other languages add their name |
-| `modelNames` (optional) | `modelName(String lang)` | A function from the code of a language to its note type, for an app whose readers have note types with other names already. It wins over `modelName`; null means the usual name. Two languages must not share a name |
+| `modelNames` (optional) | `modelName(String lang)` | A function from the code of a language to its note type, for an app whose readers have note types with other names already. It wins over `modelName`; null means the usual name. Two languages must not share a name. It is called on worker threads, perhaps two at once: give a function without state that does not throw |
 | `tags` | `tags()` | Anki tags, separated by spaces |
 | `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
 | `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. Default `null` means no copy |
 | `closeLabel` | `closeLabel()` | String resource of the close button of the card |
-| `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; while the dictionary lacks the word, only the translate button is filled. Default `false`: the close button is the filled and wide one |
+| `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; when neither the dictionary nor the source has a translation, only the translate button is filled. Default `false`: the close button is the filled and wide one |
 
 Do not rename `defaultDeck`, `modelName` or `exportName` between versions of your app without need:
 [earlier notes and copies stay behind](../../README.md#data-the-kit-keeps). The example configuration is in

@@ -139,7 +139,8 @@ public final class WordCard extends LinearLayout {
             public Builder modelName(String value) { modelName = value; return this; }
             /**
              * Optional, for an app whose readers have note types with other names already: the name for the code of a translation
-             * language, null for the usual one. Two languages must not share a name.
+             * language, null for the usual one. Two languages must not share a name. It is called on worker threads, perhaps two at
+             * once, and must always give the same name for a language: a function without state, which does not throw.
              */
             public Builder modelNames(UnaryOperator<String> byLang) { modelNames = byLang; return this; }
             /** Anki tags, separated by spaces. */
@@ -152,7 +153,7 @@ public final class WordCard extends LinearLayout {
             public Builder closeLabel(int value) { closeLabel = value; return this; }
             /**
              * Optional: true makes the button that saves the word the filled and wide one instead of the button that closes the
-             * card. While translating is the way on (the dictionary lacks the word), only the translate button is filled.
+             * card. When no translation has been found, in the dictionary or by the source, only the translate button is filled.
              */
             public Builder saveIsMain(boolean value) { saveIsMain = value; return this; }
 
