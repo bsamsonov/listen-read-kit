@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 No change in the signatures of the API.
 
+- A plain text or an HTML book in windows-1252 that does not name its encoding keeps its accented letters: `café` was read
+  with a Cyrillic letter at the end.
 - `docs/api/signatures.txt` lists the public API, and the tests compare it with the code. Internal classes are marked
   `@Internal`; `tools/check_internal.py` finds their uses in an app.
 - `docs/getting-started.md`: from an empty folder to the card of a tapped word. `example/build.sh` builds an APK.

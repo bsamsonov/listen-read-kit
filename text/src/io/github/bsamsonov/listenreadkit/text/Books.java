@@ -236,7 +236,7 @@ public final class Books {
         return bytes.toByteArray();
     }
 
-    /** Text which does not name its encoding: UTF-8, also with a few broken characters, else windows-1251. */
+    /** Text which does not name its encoding: UTF-8, also with a few broken characters, else windows-1251 or windows-1252. */
     static String decode(byte[] bytes) {
         try {
             return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
@@ -247,8 +247,29 @@ public final class Books {
                 if (text.charAt(i) == '\ufffd') broken++;
                 else if (text.charAt(i) > 127) good++;
             }
-            return good > broken ? text : new String(bytes, Charset.forName("windows-1251"));
+            if (good > broken) return text;
+            String cyrillic = new String(bytes, Charset.forName("windows-1251"));
+            return western(cyrillic) ? new String(bytes, Charset.forName("windows-1252")) : cyrillic;
         }
+    }
+
+    /**
+     * Whether a text read as windows-1251 is a Western one: its accented letters came out as Cyrillic ones inside Latin words
+     * (caf\u0439). Russian words are whole; a single letter says nothing, it can be a sign like the pound.
+     */
+    private static boolean western(String text) {
+        int whole = 0, mixed = 0;
+        for (int i = 0; i < text.length();) {
+            int latin = 0, cyrillic = 0;
+            for (; i < text.length() && Character.isLetter(text.charAt(i)); i++) {
+                if (text.charAt(i) < 128) latin++;
+                else cyrillic++;
+            }
+            if (latin > 0 && cyrillic > 0) mixed++;
+            else if (cyrillic > 1) whole++;
+            i++;
+        }
+        return mixed > whole || whole == 0;
     }
 
     private static Charset charset(String name) throws IOException {
