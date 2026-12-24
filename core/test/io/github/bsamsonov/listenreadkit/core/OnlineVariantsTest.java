@@ -1,0 +1,55 @@
+package io.github.bsamsonov.listenreadkit.core;
+
+import io.github.bsamsonov.listenreadkit.core.OnlineVariants.Match;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static io.github.bsamsonov.listenreadkit.core.Assertions.eq;
+
+/** Real answers of MyMemory of December 2026 and what the card shows of them. */
+final class OnlineVariantsTest {
+    private static final Set<String> KNOWN = Set.of("юмор", "гидропоника", "рок");
+
+    public static void main(String[] args) {
+        eq(List.of("неиспользуемый"), ru("disused", memory("."), machine("неиспользуемый")));
+        eq(List.of("парализованный"), ru("paralysed", memory("PARALICH"), machine("парализованный")));
+        eq(List.of("звенеть", "Джэнгл-поп"), ru("jangle", memory("Джэнгл-поп"), machine("звенеть")));
+        eq(List.of("бормотание"), ru("gibbering", memory("Бормотание"), machine("бормотание")));
+        eq(List.of("замедление"), ru("decel", memory("Тормож."), machine("замедление")));
+        eq(List.of("Опасное вещество"), ru("hazmat", memory("HAZMAT"), memory("Опасное вещество"), memory("Опасное вещество")));
+        eq(List.of("виноградник", "виноградники"), ru("vineyar", memory("ВИНОГРАДНИКИ"), machine("виноградник")));
+        // The same word in Russian letters is a translation only if the dictionary uses it.
+        eq(List.of("юмор"), ru("humor", memory("юмор"), memory("IUMOR")));
+        eq(List.of("Гидропоника"), ru("hydroponic", memory("GIDROPONIKA"), memory("Гидропоника")));
+        for (String[] copy : new String[][]{{"guzzlas", "гуззласы"}, {"merthan", "мертан"}, {"raxidike", "раксидик"}, {"dory", "дори"},
+                {"roke", "рокэ"}, {"majentra", "мажентра"}, {"bhagaba", "Бхагаба"}}) eq(List.of(), ru(copy[0], machine(copy[1])));
+        eq(List.of(), ru("weps", memory("wEPS"), memory("weps")));
+        eq(List.of("УЗИ-тест"), ru("ut", memory("u<g id=\"2\">t</g>"), memory("УЗИ-тест")));
+        eq(List.of("логическое следствие"), ru("sequitur", new Match("sequitur technology", "технология:", false), machine("логическое следствие")));
+        eq(List.of("пробуждение"), ru("wakening", new Match("Wakening.", "пробуждение.", false)));
+        eq(List.of("механик"), OnlineVariants.plausible("Mech’s", "ru", List.of(new Match("mech's", "механик", true)), KNOWN::contains));
+        eq(List.of(), ru("gonna", new Match("gonna", null, true), new Match(null, "буду", true)));
+        eq(List.of(), ru("gonna", machine("x".repeat(3) + "буду".repeat(30))));
+        eq(List.of("а", "б", "в", "г", "д"), ru("letters", memory("е"), machine("а"), machine("б"), machine("в"), machine("г"), machine("д")).stream()
+                .limit(5).toList());
+        eq(5, ru("letters", memory("е"), machine("а"), machine("б"), machine("в"), machine("г"), machine("д")).size());
+        // Other languages: the word itself in the answer means that there is no translation.
+        eq(List.of("blask"), OnlineVariants.plausible("glitz", "pl", List.of(memoryOf("glitz", "Glitz"), new Match("glitz", "blask", true)), t -> false));
+        eq(List.of(), OnlineVariants.plausible("jangle", "de", List.of(memoryOf("jangle", "Jangle pop")), t -> false));
+        eq(List.of("белькотіння"), OnlineVariants.plausible("gibbering", "uk", List.of(new Match("gibbering", "белькотіння", true)), t -> false));
+        System.out.println("OnlineVariantsTest: ok");
+    }
+
+    private static Match machine(String text) { return new Match("", text, true); }
+    private static Match memory(String text) { return new Match("", text, false); }
+    private static Match memoryOf(String word, String text) { return new Match(word, text, false); }
+
+    /** An empty segment stands for the word itself. */
+    private static List<String> ru(String word, Match... matches) {
+        List<Match> list = new ArrayList<>();
+        for (Match m : matches) list.add(m.segment() != null && m.segment().isEmpty() ? new Match(word, m.translation(), m.machine()) : m);
+        return OnlineVariants.plausible(word, "ru", list, KNOWN::contains);
+    }
+}

@@ -94,7 +94,52 @@ public final class WordDict {
         if (entries.isEmpty() && negatable) entries = negated(normalized, false);
         // Last: an untagged capitalized stem, the only one an acronym plural has (TVs: TV).
         if (entries.isEmpty()) entries = candidates(normalized, null);
+        if (entries.isEmpty() && negatable) entries = respelled(normalized);
         return entries;
+    }
+
+    /** The word in its other spelling, or in full where the book writes it as spoken (lookin'); the entry has the common form. */
+    private List<Entry> respelled(String word) throws IOException {
+        String full = word.length() > 4 && word.endsWith("in") ? word + "g" : null;
+        if (full != null) {
+            List<Entry> entries = new ArrayList<>();
+            // Elfin is no form of elf: only a verb has this ending, or the word itself is there (something).
+            for (Entry e : candidates(full, true)) {
+                if (e.headword.equals(full) || e.senses.stream().anyMatch(s -> s.pos.equals("verb"))) entries.add(e);
+            }
+            if (!entries.isEmpty()) return entries;
+        }
+        for (String other : Lemmatizer.otherSpellings(word)) {
+            List<Entry> entries = candidates(other, true);
+            if (entries.isEmpty()) entries = candidates(other, false);
+            if (!entries.isEmpty()) return entries;
+        }
+        return List.of();
+    }
+
+    /**
+     * Whether every Cyrillic word of {@code text} stands in the translations of this dictionary. It reads the whole file,
+     * so it is for a rare question and not for the main thread.
+     */
+    boolean translatesInto(String text) {
+        boolean any = false;
+        for (String word : text.toLowerCase(Locale.ROOT).split("[^\\p{IsCyrillic}]+")) {
+            if (word.isEmpty()) continue;
+            any = true;
+            if (!containsWord(word.getBytes(StandardCharsets.UTF_8))) return false;
+        }
+        return any;
+    }
+
+    /** Between two marks of ASCII; the letters around a Cyrillic word are never of ASCII there. */
+    private boolean containsWord(byte[] word) {
+        for (int i = 1, last = data.limit() - word.length; i < last; i++) {
+            if (data.get(i) != word[0] || data.get(i - 1) < 0 || data.get(i + word.length) < 0) continue;
+            int n = 1;
+            while (n < word.length && data.get(i + n) == word[n]) n++;
+            if (n == word.length) return true;
+        }
+        return false;
     }
 
     /**

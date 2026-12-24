@@ -561,6 +561,24 @@ final class Lemmatizer {
         if (word.endsWith("ising")) forms.putIfAbsent(stem + "izing", Kind.PROGRESSIVE);
     }
 
+    /** Pairs of endings: a word with the first may stand in the dictionary with the second. */
+    private static final String[] OTHER_ENDINGS = {"or", "our", "ors", "ours", "ored", "oured", "oring", "ouring", "er", "re", "ers", "res",
+            "ellor", "elor", "ellors", "elors", "inum", "inium", "oged", "ogued", "oging", "oguing", "yse", "yze", "ysed", "yzed",
+            "yses", "yzes", "ysing", "yzing"};
+
+    /** British and American spellings which the forms of {@link #candidates} do not cover, for a word which is not found. */
+    static List<String> otherSpellings(String word) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < OTHER_ENDINGS.length; i += 2) {
+            String ending = OTHER_ENDINGS[i];
+            if (word.endsWith(ending) && word.length() > ending.length() + 2) {
+                out.add(strip(word, ending.length()) + OTHER_ENDINGS[i + 1]);
+            }
+        }
+        if (word.contains("mould")) out.add(word.replace("mould", "mold"));
+        return out;
+    }
+
     private static boolean isVowel(char c) { return "aeiou".indexOf(c) >= 0; }
 
     private static boolean isAsciiLetter(char c) { return c >= 'a' && c <= 'z'; }
