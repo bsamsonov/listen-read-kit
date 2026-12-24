@@ -80,6 +80,7 @@ final class OnlineVariantsTest {
         eq(List.of("Извлечение", "извлечения"), ru("retrieval", memory("заказа"), memory("Извлечение"), new Match("retrieval,", "извлечения,", false)));
         eq(List.of("Смягчитель"), ru("emollient", memory("Смягчитель"), new Match("Emollient additive", "Смягчающая добавка", false)));
         eq(List.of(), ru("emollient", memory("Смягчитель"), new Match("Emollients", "Смягчающая добавка", false)));
+        eq(List.of(), ru("whiny", memory("аптечка"), memory("<b>аптечка</b>")));   // the same line, spoiled
         eq(List.of(), ru("hippos", memory("Гиппос"), new Match("Hippos:", "Бегемоты:", false)));
         // People write the copied word in their texts, and not as a name.
         eq(List.of("апвеллинг"), ru("upwelling", machine("апвеллинг"),

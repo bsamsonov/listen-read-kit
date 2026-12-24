@@ -196,7 +196,7 @@ public final class OnlineVariants {
     }
 
     private static boolean about(String word, Match m) {
-        return !m.machine() && m.translation() != null && m.segment() != null
+        return !m.machine() && m.translation() != null && m.segment() != null && !MARKUP.matcher(m.translation()).find()
                 && (" " + letters(plain(m.segment())) + " ").contains(" " + letters(word) + " ");
     }
 

@@ -887,7 +887,8 @@ public final class WordCard extends LinearLayout {
         addEntries(supplementSection, List.of(result));
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
         senses.addView(supplementSection, ownEntry == null ? 0 : 1);
-        if (chosenBefore) toggle(result, result.senses.get(0));
+        if (chosenBefore && supplement.doubtful()) add.setEnabled(!chosen.isEmpty());
+        else if (chosenBefore) toggle(result, result.senses.get(0));
         scroll.scrollTo(0, 0);
     }
 
