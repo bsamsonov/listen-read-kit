@@ -171,6 +171,8 @@ public final class WordCard extends LinearLayout {
     private static final ExecutorService SAVER = Executors.newSingleThreadExecutor();
 
     private final Activity activity;
+    /** An open card stays as it was made when the theme changes under it: rows built later must match the others. */
+    private final Palette colors;
     private final Config config;
     private final TranslationSource translationSource;
     private final Runnable onClosed;
@@ -233,11 +235,12 @@ public final class WordCard extends LinearLayout {
         super(activity);
         this.translationSource = translationSource;
         this.activity = activity;
+        colors = new Palette(activity);
         this.config = config;
         this.onClosed = onClosed;
         setOrientation(VERTICAL);
         setPadding(dp(20), dp(4), dp(8), 0);
-        android.graphics.drawable.GradientDrawable back = Ui.rounded(activity, R.color.kit_surface, 0);
+        android.graphics.drawable.GradientDrawable back = Ui.filled(activity, colors.surface, 0);
         float r = dp(20);
         back.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         setBackground(back);
@@ -256,7 +259,7 @@ public final class WordCard extends LinearLayout {
         senses.setOrientation(VERTICAL);
         scroll = new ScrollView(activity);
         scroll.setScrollbarFadingEnabled(false);   // there is more below
-        Ui.scrollbar(scroll, activity.getColor(R.color.kit_text));
+        Ui.scrollbar(scroll, colors.text);
         scroll.setPadding(0, 0, dp(12), 0);
         scroll.addView(senses);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -281,7 +284,7 @@ public final class WordCard extends LinearLayout {
         second.setMarginEnd(dp(8));
         translation.addView(translateSentence, second);
         Button chatGpt = new FitButton(activity, 1 / 3f);
-        Ui.style(chatGpt, Ui.OUTLINE);
+        Ui.style(chatGpt, Ui.OUTLINE, colors);
         chatGpt.setText(R.string.kit_ask_chatgpt);
         chatGpt.setOnClickListener(v -> askChatGpt());
         chatGpt.setPadding(dp(12), 0, dp(12), 0);
@@ -294,13 +297,13 @@ public final class WordCard extends LinearLayout {
 
         LinearLayout actions = new LinearLayout(activity);
         boolean saveIsMain = config.saveIsMain();
-        add = Ui.bigButton(activity, saveIsMain);
+        add = Ui.bigButton(activity, saveIsMain, colors);
         fitOneLine(add);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
         LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 2 : 1);
         third.setMarginEnd(dp(12));
         actions.addView(add, third);
-        Button close = Ui.bigButton(activity, !saveIsMain);
+        Button close = Ui.bigButton(activity, !saveIsMain, colors);
         close.setText(config.closeLabel());
         fitOneLine(close);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
@@ -317,10 +320,10 @@ public final class WordCard extends LinearLayout {
         EditText field = new EditText(activity);
         field.setVisibility(GONE);
         field.setTextSize(20);
-        field.setTextColor(activity.getColor(R.color.kit_text));
-        field.setHintTextColor(activity.getColor(R.color.kit_muted));
+        field.setTextColor(colors.text);
+        field.setHintTextColor(colors.muted);
         field.setHint(R.string.kit_translation_hint);
-        field.setBackground(Ui.rounded(activity, R.color.kit_selected, 10));
+        field.setBackground(Ui.filled(activity, colors.selected, 10));
         field.setPadding(dp(12), dp(8), dp(12), dp(8));
         field.setMinHeight(dp(56));
         // One line of text which wraps, with Done on the keyboard
@@ -349,8 +352,8 @@ public final class WordCard extends LinearLayout {
     private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
 
     private void offerOwnTranslation() {
-        Button b = Ui.button(activity, false);
-        Ui.style(b, Ui.SECOND);
+        Button b = Ui.button(activity, false, colors);
+        Ui.style(b, Ui.SECOND, colors);
         b.setTextSize(18);
         b.setText(R.string.kit_own_translation);
         b.setOnClickListener(v -> { Ui.buzz(v); openOwnTranslation(); });
@@ -449,13 +452,13 @@ public final class WordCard extends LinearLayout {
     private void fillTranslate(boolean on) {
         styleTranslate(translateWord, on ? Ui.MAIN : Ui.OUTLINE);
         if (!config.saveIsMain()) return;
-        Ui.style(add, on ? Ui.SECOND : Ui.MAIN);
+        Ui.style(add, on ? Ui.SECOND : Ui.MAIN, colors);
         add.setPadding(0, 0, 0, 0);
     }
 
     /** Three buttons share the row: the words need the width more than the padding. */
     private void styleTranslate(Button b, int style) {
-        Ui.style(b, style);
+        Ui.style(b, style, colors);
         b.setPadding(dp(8), 0, dp(8), 0);
     }
 
@@ -593,11 +596,11 @@ public final class WordCard extends LinearLayout {
         SpannableStringBuilder t = new SpannableStringBuilder(word);
         int end = t.length();
         t.setSpan(new StyleSpan(Typeface.BOLD), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_accent)), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setSpan(new ForegroundColorSpan(colors.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (message.length() != 0) {
             t.append("   ").append(message);
             t.setSpan(new RelativeSizeSpan(0.7f), end, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_muted)), end, t.length(),
+            t.setSpan(new ForegroundColorSpan(colors.muted), end, t.length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         title.setText(t);
@@ -734,7 +737,7 @@ public final class WordCard extends LinearLayout {
                 TextView head = text(20);
                 head.setTypeface(Typeface.DEFAULT_BOLD);
                 head.setText(e.headword);
-                head.setTextColor(activity.getColor(R.color.kit_accent));
+                head.setTextColor(colors.accent);
                 head.setPadding(0, dp(6), 0, dp(2));
                 list.addView(head);
             }
@@ -746,7 +749,7 @@ public final class WordCard extends LinearLayout {
                 if (!label.isEmpty()) {
                     TextView header = text(13);
                     header.setText(label);
-                    header.setTextColor(activity.getColor(R.color.kit_muted));
+                    header.setTextColor(colors.muted);
                     header.setPaddingRelative(dp(12), dp(6), dp(12), dp(2));
                     list.addView(header);
                 }
@@ -759,7 +762,7 @@ public final class WordCard extends LinearLayout {
                         int from = t.length();
                         t.append("\n").append(s.gloss);
                         t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_muted)), from, t.length(),
+                        t.setSpan(new ForegroundColorSpan(colors.muted), from, t.length(),
                                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         row.setText(t);
                     }
@@ -785,7 +788,7 @@ public final class WordCard extends LinearLayout {
             if (!unknownPhrase) {
                 hint = text(14);
                 hint.setText(R.string.kit_select_phrase_hint);
-                hint.setTextColor(activity.getColor(R.color.kit_muted));
+                hint.setTextColor(colors.muted);
                 hint.setPadding(0, dp(8), 0, 0);
             }
         }
@@ -810,7 +813,7 @@ public final class WordCard extends LinearLayout {
         SpannableStringBuilder t = new SpannableStringBuilder(affix);
         int end = t.length();
         t.setSpan(new StyleSpan(Typeface.BOLD), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        t.setSpan(new ForegroundColorSpan(activity.getColor(R.color.kit_accent)), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setSpan(new ForegroundColorSpan(colors.accent), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         t.append("   ").append(getResources().getStringArray(R.array.kit_affixes)[WordParts.AFFIXES.indexOf(affix)]);
         t.setSpan(new RelativeSizeSpan(0.8f), end, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextView row = text(20);
@@ -952,7 +955,7 @@ public final class WordCard extends LinearLayout {
     private TextView attribution(CharSequence translatorLabel) {
         TextView attribution = text(12);
         attribution.setText(translatorLabel);
-        attribution.setTextColor(activity.getColor(R.color.kit_muted));
+        attribution.setTextColor(colors.muted);
         attribution.setPadding(dp(12), dp(4), 0, dp(4));
         return attribution;
     }
@@ -963,7 +966,7 @@ public final class WordCard extends LinearLayout {
         entry = e;
         if (!chosen.remove(s)) chosen.add(s);
         for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
-            r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.rounded(activity, R.color.kit_selected, 10) : null);
+            r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.filled(activity, colors.selected, 10) : null);
         }
         if (showsParts) {   // with no part chosen it is the word itself that is saved, to the file
             fileOnly = chosen.isEmpty();
@@ -1294,7 +1297,7 @@ public final class WordCard extends LinearLayout {
     private TextView text(int sp) {
         TextView t = new TextView(activity);
         t.setTextSize(sp);
-        t.setTextColor(activity.getColor(R.color.kit_text));
+        t.setTextColor(colors.text);
         return t;
     }
 

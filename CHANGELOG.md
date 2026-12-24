@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.6.1 (2026-12-24)
+
+- `WordCard` takes its colors once, when it is created. In an activity that handles `uiMode` itself, a row added to an open card
+  after a change between day and night had the colors of the new theme on the background of the old one, and could not be read.
+
 ## 0.6.0 (2026-12-24)
 
 - `WordCard.Config.Builder.saveIsMain(true)` makes the save button of the card the filled and wide one, and the close button the

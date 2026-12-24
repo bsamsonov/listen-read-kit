@@ -27,6 +27,9 @@ It has two views: the card itself and the public field `buttons`, the bar with t
 Both are `GONE` until `open`. The card scrolls its senses inside the height it gets, so give it a bounded height,
 for example a weight. `buttons` wants `WRAP_CONTENT`.
 
+A card takes its colors once, when it is created. If your activity handles `uiMode` itself, an open card stays readable in the
+colors it has; create a new card to show the new theme.
+
 ### Members
 
 | Member | Behavior |
@@ -542,5 +545,5 @@ if you change a string, define it in `values` and in `values-ru`. Keep the forma
 
 ## Internal classes
 
-The other classes of this module, `Dicts`, `Compat` and `FitButton`, are not public. The public classes that are internal
+The other classes of this module, `Dicts`, `Compat`, `Palette` and `FitButton`, are not public. The public classes that are internal
 belong to `core`; see [Public API and versions](../../README.md#public-api-and-versions).

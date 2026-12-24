@@ -97,8 +97,13 @@ public final class Ui {
     }
 
     public static GradientDrawable rounded(Context c, int color, int radiusDp) {
+        return filled(c, c.getColor(color), radiusDp);
+    }
+
+    /** The same for the value of a color. */
+    static GradientDrawable filled(Context c, int value, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(c.getColor(color));
+        d.setColor(value);
         d.setCornerRadius(dp(c, radiusDp));
         return d;
     }
@@ -109,7 +114,9 @@ public final class Ui {
     /** Height in dp of the buttons pressed on the run. */
     public static final int BIG = 64;
 
-    public static Button button(Context c, boolean main) {
+    public static Button button(Context c, boolean main) { return button(c, main, new Palette(c)); }
+
+    static Button button(Context c, boolean main, Palette p) {
         Button b = new Button(c);
         b.setAllCaps(false);
         b.setTextSize(15);
@@ -117,35 +124,39 @@ public final class Ui {
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setStateListAnimator(null);
-        style(b, main ? MAIN : PLAIN);
+        style(b, main ? MAIN : PLAIN, p);
         return b;
     }
 
-    public static Button bigButton(Context c, boolean main) {
-        Button b = button(c, main);
+    public static Button bigButton(Context c, boolean main) { return bigButton(c, main, new Palette(c)); }
+
+    static Button bigButton(Context c, boolean main, Palette p) {
+        Button b = button(c, main, p);
         b.setTextSize(20);
-        style(b, main ? MAIN : SECOND);
+        style(b, main ? MAIN : SECOND, p);
         b.setPadding(0, 0, 0, 0);
         return b;
     }
 
     /** MAIN is filled, SECOND pale, PLAIN only text, OUTLINE has a border. */
-    public static void style(Button b, int style) {
+    public static void style(Button b, int style) { style(b, style, new Palette(b.getContext())); }
+
+    static void style(Button b, int style, Palette p) {
         if (Integer.valueOf(style).equals(b.getTag())) return;
         b.setTag(style);
         Context c = b.getContext();
         boolean main = style == MAIN;
-        int on = c.getColor(main ? R.color.kit_on_accent : R.color.kit_accent);
-        int off = c.getColor(R.color.kit_muted);
+        int on = main ? p.onAccent : p.accent;
+        int off = p.muted;
         b.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
                 new int[]{main ? on : off, on}));
-        GradientDrawable shape = rounded(c, R.color.kit_accent, 22);
+        GradientDrawable shape = filled(c, p.accent, 22);
         shape.setColor(main ? new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}},
-                new int[]{off, c.getColor(R.color.kit_accent)})
-                : ColorStateList.valueOf(style == SECOND ? c.getColor(R.color.kit_selected) : 0));
+                new int[]{off, p.accent})
+                : ColorStateList.valueOf(style == SECOND ? p.selected : 0));
         if (style == OUTLINE) shape.setStroke(dp(c, 1), on);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.kit_selected)), shape,
-                rounded(c, R.color.kit_accent, 22)));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(p.selected), shape,
+                filled(c, p.accent, 22)));
         b.setPadding(dp(c, 16), 0, dp(c, 16), 0);
     }
 
