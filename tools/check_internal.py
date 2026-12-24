@@ -43,7 +43,10 @@ def main(folders):
     classes = internal_classes()
     count = 0
     for folder in folders:
-        for file in sorted(Path(folder).rglob('*.java')):
+        files = [Path(folder)] if Path(folder).is_file() else sorted(Path(folder).rglob('*.java'))
+        if not files:
+            sys.exit(f'{folder}: no Java sources')
+        for file in files:
             for number, name in uses(file.read_text(encoding='utf-8'), classes):
                 print(f'{file}:{number}: {name} is internal to the kit')
                 count += 1

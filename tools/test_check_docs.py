@@ -1,3 +1,6 @@
+import contextlib
+import io
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -59,6 +62,20 @@ class InternalTest(unittest.TestCase):
         self.assertEqual([(2, 'Retry')], check_internal.uses(f'import {core}*;\nRetry.run();\n// Retry', self.CLASSES))
         self.assertEqual([], check_internal.uses(f'import {core}*;\nimport com.example.Retry;\nRetry.run();', self.CLASSES))
         self.assertEqual([], check_internal.uses('import com.example.Retry;\nRetry.run();', self.CLASSES))
+
+    def test_internal_uses_need_sources(self):
+        with self.assertRaises(SystemExit) as stop:
+            check_internal.main(['no-such-folder'])
+        self.assertIn('no-such-folder', str(stop.exception.code))
+
+    def test_internal_uses_in_one_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'App.java')
+            name, package = next(iter(check_internal.internal_classes().items()))
+            file.write_text(f'import {package}.{name};\n', encoding='utf-8')
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(1, check_internal.main([str(file)]))
+        self.assertIn(name, out.getvalue())
 
 
 if __name__ == '__main__':
