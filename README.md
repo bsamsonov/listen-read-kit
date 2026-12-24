@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.2.1
+git -C kit checkout v0.3.0
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.2.1   # the version you need
+git -C kit checkout v0.3.0   # the version you need
 git add kit
 ```
 
@@ -93,7 +93,7 @@ Anki deck and note type, and transfer from the words file uses the language of e
 
 With the three-argument `WordCard(Activity, Runnable, Config)` constructor, dictionary entries are shown
 with their selectable senses. If a word is absent, the card immediately shows "Not in the dictionary"
-after the offline lookup, highlights **Translate word**, and allows saving to the words file with an
+after the offline lookup, with the parts of the word if it has any (`shirt` and `-less` for `shirtless`), highlights **Translate word**, and allows saving to the words file with an
 empty translation. An unknown phrase cannot be saved until it has a translation. **Translate word**,
 **Translate phrase** and **Translate sentence** open the Google Translate app, or its website if the
 app is unavailable. External translations do not populate the card.
@@ -122,7 +122,7 @@ activity and a settings activity. `bash test.sh` builds it with [`example/build.
 | Use a platform theme such as `@android:style/Theme.DeviceDefault.DayNight` | Dialogs and text fields do not match the day or night colors of the kit |
 | Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
 | Declare `<queries>` with the provider `com.ichi2.anki.flashcards` | On Android 11 and later AnkiDroid is not seen: words go to the file only |
-| Declare `android.permission.INTERNET` | Dictionaries of other languages cannot be downloaded |
+| Declare `android.permission.INTERNET` | Dictionaries of other languages cannot be downloaded, `MyMemorySource` gives nothing |
 | Declare `ui.LanguageActivity` | The language row of the settings crashes the app |
 | Package `assets/dict.tsv` (see Dictionary) | The card shows an error instead of senses |
 
@@ -188,8 +188,8 @@ git -C kit diff <old tag> <new tag> -- docs/api/signatures.txt   # versions afte
 Classes marked `@Internal` are public only because another module of the kit uses them. They may change or go in any version:
 
 - `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
-  `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `Progress`, `Retry`, `SenseGroups`, `SenseHint`, `TextSize`,
-  `Whitespace`, `WordActions`, `WordsTsv`.
+  `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `OnlineAnswers`, `OnlineVariants`, `Progress`, `Retry`,
+  `SenseGroups`, `SenseHint`, `TextSize`, `Whitespace`, `WordActions`, `WordParts`, `WordsTsv`.
 
 `python3 kit/tools/check_internal.py app/src` finds the uses of these classes in your app.
 
@@ -209,6 +209,9 @@ Every version has a tag, `v0.1.0` and so on, and stays available: version tags a
 dictionaries to download, it is not a version of the kit.
 
 ## Translation extension
+
+The kit has one ready source, [`MyMemorySource`](docs/api/ui.md#mymemorysource): it looks up single missing words in the free
+online service MyMemory. No source is used unless the host passes it to the card.
 
 A host can supply a source per reading activity using
 `WordCard(Activity, Runnable, Config, TranslationSource)`. Implement the public interfaces

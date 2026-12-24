@@ -2,10 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## Unreleased
+## 0.3.0 (2026-12-24)
 
-No change in the signatures of the API.
-
+- `ui.MyMemorySource`: a ready `TranslationSource` that looks up single words the dictionary lacks in the free online service
+  MyMemory, and a switch for the settings screen. Nothing changes for an app that does not use it.
+- The card of a word the dictionary lacks shows the parts of the word: `shirt` and `-less` for `shirtless`, `calorie` and
+  `starve` for `calorie-starved`. A sense of a part can be chosen and saved.
+- The dictionary finds more words written another way: `lookin'` as `look`, `aluminum` as `aluminium`.
 - A plain text or an HTML book in windows-1252 that does not name its encoding keeps its accented letters: `café` was read
   with a Cyrillic letter at the end.
 - `tools/get_dict.sh` checks the SHA-256 of the dictionary it downloads.
