@@ -48,7 +48,8 @@ public final class WordParts {
     /** The parts in their order, empty if the word cannot be split honestly. Call it after a miss of the dictionary. */
     public static List<Part> of(WordDict dict, String word) throws IOException {
         String w = Lemmatizer.normalize(word);
-        if (w.indexOf(' ') >= 0 || NOT_PARTS.contains(w)) return List.of();
+        // Two words with a dash or the end of a line between them are a phrase.
+        if (!w.matches("[\\p{L}\\p{M}'-]+") || NOT_PARTS.contains(w)) return List.of();
         if (w.indexOf('-') >= 0) return hyphenated(dict, w);
         if (w.startsWith("un") && w.endsWith("able") && w.length() > 8) {
             WordDict.Entry verb = stem(dict, w.substring(2, w.length() - 4), "verb");
@@ -73,7 +74,7 @@ public final class WordParts {
 
     private static List<Part> hyphenated(WordDict dict, String word) throws IOException {
         List<Part> parts = new ArrayList<>();
-        boolean any = false;
+        boolean any = false, again = false;
         String[] pieces = word.split("-");
         for (int i = 0; i < pieces.length; i++) {
             if (i == 0 && PREFIXES.contains(pieces[i])) {
@@ -83,10 +84,14 @@ public final class WordParts {
             if (i > 0 && SMALL.contains(pieces[i])) continue;
             WordDict.Entry entry = entry(dict, pieces[i], null);
             if (entry == null) return List.of();   // half of a word explains nothing
+            if (parts.stream().anyMatch(p -> p.entry() != null && p.entry().headword.equals(entry.headword))) {
+                again = true;   // ship-to-ship
+                continue;
+            }
             parts.add(new Part(null, entry));
             any = true;
         }
-        return any && parts.size() > 1 ? parts : List.of();
+        return any && (parts.size() > 1 || again) ? parts : List.of();
     }
 
     /** The word before a suffix: happi(ness) is happy, recycl(able) recycle, stopp(able) stop. */

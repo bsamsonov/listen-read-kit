@@ -31,9 +31,10 @@ public final class OnlineAnswers {
     public static String question(String word, String sentence) {
         String text = word.trim();
         if (text.length() < 2 || text.length() > LONGEST || !text.matches("\\p{L}[\\p{L}'\u2019-]*")) return null;
-        int at = sentence.indexOf(text);
-        Words inSentence = at < 0 ? null : Words.at(sentence, at);
-        if (inSentence != null && inSentence.isName()) return null;
+        // Which of several such words is asked about is not known: a name anywhere keeps them all here.
+        for (int at = sentence.indexOf(text); at >= 0; at = sentence.indexOf(text, at + 1)) {
+            if (Words.range(sentence, at, at + text.length()).isName()) return null;
+        }
         return text.replace('\u2019', '\'').toLowerCase(Locale.ROOT);
     }
 

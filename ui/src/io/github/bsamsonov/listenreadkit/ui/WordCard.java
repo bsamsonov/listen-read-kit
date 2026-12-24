@@ -523,7 +523,7 @@ public final class WordCard extends LinearLayout {
                 for (String e : w.expressions()) for (WordDict.Entry x : d.lookup(e)) addNew(found, x);
                 for (WordDict.Entry x : d.lookup(w.word(), w.isName())) addNew(found, x);
                 EntryOrder.sort(w, found);
-                if (found.isEmpty() && !w.isName()) split = WordParts.of(d, w.word());
+                if (found.isEmpty() && !w.isName() && !w.isPhrase()) split = WordParts.of(d, w.word());
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "dictionary", e);
                 error = String.valueOf(e.getMessage());

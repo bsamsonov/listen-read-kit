@@ -41,6 +41,12 @@ final class OnlineVariantsTest {
         eq(List.of("белькотіння"), OnlineVariants.plausible("gibbering", "uk", List.of(new Match("gibbering", "белькотіння", true)), t -> false));
         // One line of the memory with nothing to support it can be anything.
         eq(List.of(), ru("pre", memory("обнаженный подросток"), memory("пред"), memory("до")));
+        eq(List.of("предварительный", "до"), ru("pre", memory("обнаженный подросток"), machine("предварительный"), memory("до")));
+        eq(List.of("предварительный", "до начала"), ru("pre", memory("до начала"), machine("предварительный"), memory("До начала")));
+        eq(List.of("голодный", "мало калорий"), ru("calorie-starved", memory("мало калорий"), machine("голодный")));
+        for (String same : List.of("calorie-starved", "Calorie starved", "le calorie-starved")) {
+            eq(List.of(), OnlineVariants.plausible("calorie-starved", "fr", List.of(new Match("calorie-starved", same, true)), t -> false));
+        }
         eq(List.of(), ru("le", memory("ХХХ"), machine("le")));
         eq(List.of("грудина"), ru("sternum", memory("грудина"), memory("кость"), memory("Грудина")));
         eq(List.of("навязчивый", "Одержимым"), ru("obsessive", new Match("Obsessive.", "Одержимым.", false), machine("навязчивый")));

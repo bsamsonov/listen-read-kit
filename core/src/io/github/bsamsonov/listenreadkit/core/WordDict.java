@@ -98,9 +98,15 @@ public final class WordDict {
         return entries;
     }
 
+    /** Words and names on -in which are no form of a verb: a small dictionary may lack raisin and have raise. */
+    private static final Set<String> NOT_SPOKEN = Set.of(("armin aspirin baldwin barin basin bobbin buskin calvin carlin casein "
+            + "caulkin cumin cummin darin dentin dubin dustin fluorescein gamin gratin griffin heroin jerkin leggin login marin marlin "
+            + "melvin mixin muffin noggin panin parkin plugin puffin purlin putin raisin rankin ravin resin robbin robin rubin satin "
+            + "savin seisin spongin stalin statin tannin").split(" "));
+
     /** The word in its other spelling, or in full where the book writes it as spoken (lookin'); the entry has the common form. */
     private List<Entry> respelled(String word) throws IOException {
-        String full = word.length() > 4 && word.endsWith("in") ? word + "g" : null;
+        String full = word.length() > 4 && word.endsWith("in") && !NOT_SPOKEN.contains(word) ? word + "g" : null;
         if (full != null) {
             List<Entry> entries = new ArrayList<>();
             // Elfin is no form of elf: only a verb has this ending, or the word itself is there (something).

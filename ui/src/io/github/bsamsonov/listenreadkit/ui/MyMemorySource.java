@@ -157,6 +157,7 @@ public final class MyMemorySource implements TranslationSource {
                 if (ended) return null;
                 c.setConnectTimeout(LIMIT_MS);
                 c.setReadTimeout(LIMIT_MS);
+                c.setRequestProperty("User-Agent", "ListenReadKit");   // the usual one names the phone
                 int http = c.getResponseCode();
                 if (OnlineAnswers.refused(http, null, false)) return refused();
                 if (http != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + http);

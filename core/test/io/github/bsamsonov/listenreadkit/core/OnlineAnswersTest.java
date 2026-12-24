@@ -12,6 +12,10 @@ final class OnlineAnswersTest {
         eq("shirtless", OnlineAnswers.question(" shirtless ", ""));
         // A name in its sentence, a number, a letter, a phrase, a string of junk.
         eq(null, OnlineAnswers.question("Avasarala", "He saw Avasarala there."));
+        // The same letters before it, at the start of the sentence or in another word.
+        eq(null, OnlineAnswers.question("Xyloria", "Xylorians greeted Xyloria."));
+        eq(null, OnlineAnswers.question("Naomi", "\u201cNaomi,\u201d he said to Naomi."));
+        eq("gor", OnlineAnswers.question("gor", "He saw Hogor there."));
         eq(null, OnlineAnswers.question("4th", "The 4th of July."));
         eq(null, OnlineAnswers.question("x", "An x."));
         eq(null, OnlineAnswers.question("two words", "The two words."));

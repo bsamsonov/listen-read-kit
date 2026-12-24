@@ -39,7 +39,7 @@ public final class OnlineVariants {
      * Up to {@link #LIMIT} translations, the machine's first; empty if there is no plausible one. {@code known} says whether
      * the dictionary uses a text in its translations: it tells a real cognate from a word copied in Cyrillic letters.
      * A line of the memory needs support, as anybody could have put it there (pre: "a naked teenager"): a translation of the
-     * machine beside it, another line which says the same, or the same sound.
+     * machine beside it if it is as short as the word, another line which says the same, or the same sound.
      */
     static List<String> plausible(String word, String lang, List<Match> matches, Predicate<String> known) {
         String wanted = plain(word);
@@ -61,7 +61,9 @@ public final class OnlineVariants {
         for (String text : memory) {
             String lower = text.toLowerCase(Locale.ROOT);
             // A text of the same sound has already been found in the dictionary.
-            if ((machine || times.get(lower) > 1 || CYRILLIC.contains(lang) && sameSound(wanted, lower)) && seen.add(lower)) found.add(text);
+            boolean supported = machine && lower.split(" ").length <= letters(wanted).split(" ").length
+                    || times.get(lower) > 1 || CYRILLIC.contains(lang) && sameSound(wanted, lower);
+            if (supported && seen.add(lower)) found.add(text);
         }
         return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
     }
@@ -79,10 +81,13 @@ public final class OnlineVariants {
 
     private static boolean translated(String word, String text, String lang, Predicate<String> known) {
         String lower = text.toLowerCase(Locale.ROOT);
-        if (!CYRILLIC.contains(lang)) return !(" " + plain(lower).replaceAll("[^\\p{L}']+", " ") + " ").contains(" " + word + " ");
+        if (!CYRILLIC.contains(lang)) return !(" " + letters(plain(lower)) + " ").contains(" " + letters(word) + " ");
         if (lower.codePoints().anyMatch(c -> Character.isLetter(c) && Character.UnicodeScript.of(c) != Character.UnicodeScript.CYRILLIC)) return false;
         return !sameSound(word, lower) || known.test(lower);
     }
+
+    /** Words with one space between them: a hyphen may be written either way. */
+    private static String letters(String text) { return text.replaceAll("[^\\p{L}']+", " ").trim(); }
 
     private static boolean sameSound(String word, String text) { return similarity(english(word), latin(text)) >= SAME_WORD; }
 
