@@ -346,7 +346,8 @@ over the network, without a key.
 | `lookup(Request, Consumer<Result>)` | Answers for `WORD` and `PHRASE`, within 5 seconds. Returns `null` when turned off, for a single name or a number, and for an hour after the service has refused |
 | `translate(...)` | Always `false`: the translation buttons open the external translator |
 
-- Only the word is sent, in small letters and without its sentence, or the phrase as it is selected, up to 400 bytes. The service sees the address of the device, as any site does.
+- Only the word is sent, in small letters and without its sentence, or the phrase as it is selected, up to 400 bytes. The service sees the address of the device, as any site does,
+  and its terms say that it keeps the texts it gets. Tell the reader about it in the privacy policy of the app.
 - The answers are lines of a shared memory and of machine translation, so they may be wrong. The source drops what does not look
   like a translation, shows up to five variants, the machine's first, and says under them where they come from.
 - Answers are kept until the app is closed; nothing is written to the device.
