@@ -18,7 +18,7 @@ public final class Words {
     private Words(String text, int start, int end) { this.text = text; this.start = start; this.end = end; }
 
     /** The word at {@code offset} or right before it (a tap on the last half of a letter); null if none. */
-    static Words at(String text, int offset) {
+    public static Words at(String text, int offset) {
         if (!inWord(text, offset)) offset--;
         if (!inWord(text, offset)) return null;
         int a = offset, b = offset;

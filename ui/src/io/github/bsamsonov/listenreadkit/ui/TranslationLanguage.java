@@ -25,6 +25,14 @@ public final class TranslationLanguage {
         return info == null ? TargetLang.BUILT_IN_NAME : info.name();
     }
 
+    /** The code of the language in use, such as "uk"; "ru" is built in. */
+    public static String code(Context c) { return Dicts.current(c); }
+
+    /** True for the built-in language and for one whose dictionary is downloaded. */
+    public static boolean isInstalled(Context c, String lang) {
+        return TargetLang.isBuiltIn(lang) || Dicts.available(c) && Dicts.installed(c, lang) != null;
+    }
+
     /**
      * The name of the language of the phone when its dictionary has to be downloaded first; null when there is nothing to offer.
      * A language chosen by the user is not questioned.

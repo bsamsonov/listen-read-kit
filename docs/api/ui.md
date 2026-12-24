@@ -131,6 +131,7 @@ naming the first required value that is not set. Empty strings are not rejected.
 | `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
 | `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. Default `null` means no copy |
 | `closeLabel` | `closeLabel()` | String resource of the close button of the card |
+| `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; while the dictionary lacks the word, only the translate button is filled. Default `false`: the close button is the filled and wide one |
 
 Do not rename `defaultDeck`, `modelName` or `exportName` between versions of your app without need:
 [earlier notes and copies stay behind](../../README.md#data-the-kit-keeps). The example configuration is in
@@ -469,6 +470,8 @@ For the catalog, the permission and the addresses see [Translation languages](..
 |---|---|
 | `canChoose(Context)` | `false` in an app without the catalog |
 | `name(Context)` | The name of the language in use, written in that language |
+| `code(Context)` | The code of the language in use, such as `uk`. `ru` while the chosen language has no dictionary |
+| `isInstalled(Context, String lang)` | `true` for Russian and for a language whose dictionary is downloaded |
 | `offer(Context)` | The name of the language of the phone whose dictionary could be downloaded. `null` without a catalog, after the reader has chosen any language, when the first supported language of the phone is Russian, when none is supported, or when the catalog cannot be read |
 | `screen(Context)` | An `Intent` for `LanguageActivity` |
 

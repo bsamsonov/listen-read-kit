@@ -49,6 +49,7 @@ Remove soft hyphens from your own text first if it may contain them.
 | Method | Result |
 |---|---|
 | `next(text, from)` | The first word that ends after `from`. It may begin before `from`. `null` if there is none. |
+| `at(text, offset)` | The word at `offset` or right before it, for a tap on the last half of a letter. `null` if there is none. |
 | `heard(text, offset)` | The token at `offset`, with hyphenated words split: `well-fed` is `well` and `fed`. Outside a word, the next word. `null` if `offset` is outside the text or no word follows. |
 | `range(text, start, end)` | A selection of one or more words. |
 

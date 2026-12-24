@@ -93,6 +93,7 @@ public final class io.github.bsamsonov.listenreadkit.core.Words
     public final int end
     public final int start
     public final String text
+    public static io.github.bsamsonov.listenreadkit.core.Words at(String, int)
     public static boolean canTranslate(String, String)
     public java.util.List<String> expressions()
     public static io.github.bsamsonov.listenreadkit.core.Words heard(String, int)
@@ -213,6 +214,8 @@ public class io.github.bsamsonov.listenreadkit.ui.ThemedActivity extends android
 
 public final class io.github.bsamsonov.listenreadkit.ui.TranslationLanguage
     public static boolean canChoose(android.content.Context)
+    public static String code(android.content.Context)
+    public static boolean isInstalled(android.content.Context, String)
     public static String name(android.content.Context)
     public static String offer(android.content.Context)
     public static android.content.Intent screen(android.content.Context)
@@ -291,6 +294,7 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config
     public String modelName()
     public String modelName(String)
     public String ownExportName()
+    public boolean saveIsMain()
     public String tags()
 
 public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder
@@ -301,6 +305,7 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.B
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelName(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelNames(java.util.function.UnaryOperator<String>)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder ownExportName(String)
+    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder saveIsMain(boolean)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder tags(String)
 
 resources

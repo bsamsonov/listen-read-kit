@@ -86,11 +86,12 @@ public final class WordCard extends LinearLayout {
     private static final String TRANSLATOR = "com.google.android.apps.translate";
     private static final String CHATGPT = "com.openai.chatgpt";
 
-    /** What one app differs in; {@link #builder()} requires every value except ownExportName and modelNames. */
+    /** What one app differs in; {@link #builder()} requires every value except ownExportName, modelNames and saveIsMain. */
     public static final class Config {
         private final String defaultDeck, modelName, tags, exportName, ownExportName;
         private final UnaryOperator<String> modelNames;
         private final int closeLabel;
+        private final boolean saveIsMain;
 
         private Config(Builder b) {
             defaultDeck = required(b.defaultDeck, "defaultDeck");
@@ -101,6 +102,7 @@ public final class WordCard extends LinearLayout {
             modelNames = b.modelNames;
             if (b.closeLabel == 0) throw new IllegalStateException("WordCard.Config: closeLabel is not set");
             closeLabel = b.closeLabel;
+            saveIsMain = b.saveIsMain;
         }
 
         private static String required(String value, String name) {
@@ -121,11 +123,13 @@ public final class WordCard extends LinearLayout {
         public String exportName() { return exportName; }
         public String ownExportName() { return ownExportName; }
         public int closeLabel() { return closeLabel; }
+        public boolean saveIsMain() { return saveIsMain; }
 
         public static final class Builder {
             private String defaultDeck, modelName, tags, exportName, ownExportName;
             private UnaryOperator<String> modelNames;
             private int closeLabel;
+            private boolean saveIsMain;
 
             private Builder() {}
 
@@ -146,6 +150,11 @@ public final class WordCard extends LinearLayout {
             public Builder ownExportName(String value) { ownExportName = value; return this; }
             /** The string resource of the button that closes the card. */
             public Builder closeLabel(int value) { closeLabel = value; return this; }
+            /**
+             * Optional: true makes the button that saves the word the filled and wide one instead of the button that closes the
+             * card. While translating is the way on (the dictionary lacks the word), only the translate button is filled.
+             */
+            public Builder saveIsMain(boolean value) { saveIsMain = value; return this; }
 
             public Config build() { return new Config(this); }
         }
@@ -283,17 +292,18 @@ public final class WordCard extends LinearLayout {
         translationBar = translation;
 
         LinearLayout actions = new LinearLayout(activity);
-        add = Ui.bigButton(activity, false);
+        boolean saveIsMain = config.saveIsMain();
+        add = Ui.bigButton(activity, saveIsMain);
         fitOneLine(add);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
-        LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 2 : 1);
         third.setMarginEnd(dp(12));
         actions.addView(add, third);
-        Button close = Ui.bigButton(activity, true);
+        Button close = Ui.bigButton(activity, !saveIsMain);
         close.setText(config.closeLabel());
         fitOneLine(close);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
-        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 2));
+        actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 1 : 2));
         buttons.addView(actions, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
     }
 
@@ -434,6 +444,14 @@ public final class WordCard extends LinearLayout {
         return wanted;
     }
 
+    /** Filled when the dictionary has nothing. A filled save button turns pale then: one of the two at a time. */
+    private void fillTranslate(boolean on) {
+        styleTranslate(translateWord, on ? Ui.MAIN : Ui.OUTLINE);
+        if (!config.saveIsMain()) return;
+        Ui.style(add, on ? Ui.SECOND : Ui.MAIN);
+        add.setPadding(0, 0, 0, 0);
+    }
+
     /** Three buttons share the row: the words need the width more than the padding. */
     private void styleTranslate(Button b, int style) {
         Ui.style(b, style);
@@ -517,7 +535,7 @@ public final class WordCard extends LinearLayout {
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
         translateWord.setText(w.isPhrase() ? R.string.kit_translate_phrase : R.string.kit_translate_word);
-        styleTranslate(translateWord, Ui.OUTLINE);
+        fillTranslate(false);
         message(activity.getString(R.string.kit_dict_loading));
         checkAnki();
         add.setEnabled(false);
@@ -762,7 +780,7 @@ public final class WordCard extends LinearLayout {
         unknownPhrase = words.isPhrase();
         TextView hint = null;
         if (error == null) {
-            styleTranslate(translateWord, Ui.MAIN);
+            fillTranslate(true);
             if (!unknownPhrase) {
                 hint = text(14);
                 hint.setText(R.string.kit_select_phrase_hint);
@@ -914,7 +932,7 @@ public final class WordCard extends LinearLayout {
         entry = null;
         scroll.scrollTo(0, 0);
         saved = false;
-        styleTranslate(translateWord, Ui.OUTLINE);
+        fillTranslate(false);
         showTranslation(result);
     }
 
