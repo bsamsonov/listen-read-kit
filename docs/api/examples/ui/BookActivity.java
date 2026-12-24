@@ -50,7 +50,6 @@ public final class BookActivity extends ThemedActivity {
 
     @Override protected void onDestroy() {
         card.onDestroy();
-        source.shutdown();
         super.onDestroy();
     }
 

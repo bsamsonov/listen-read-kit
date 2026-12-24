@@ -243,7 +243,7 @@ private Result result(Request request, String text) {
 }
 ```
 
-Connect it, and release it after the card:
+Connect it. The card releases it in its `onDestroy()`:
 
 ```java
 source = new GlossarySource((text, sentence, lang) -> null);
@@ -253,7 +253,6 @@ card = new WordCard(this, () -> {}, HostSettings.CARD, source);
 ```java
 @Override protected void onDestroy() {
     card.onDestroy();
-    source.shutdown();
     super.onDestroy();
 }
 ```

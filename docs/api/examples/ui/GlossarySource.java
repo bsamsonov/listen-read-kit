@@ -69,8 +69,8 @@ public final class GlossarySource implements TranslationSource {
         handled.clear();
     }
 
-    /** For the host's onDestroy, after card.onDestroy(): the card has no call which releases the source. */
-    public void shutdown() {
+    /** The card is destroyed: it calls this from its onDestroy(). */
+    @Override public void destroy() {
         worker.shutdownNow();
     }
 
