@@ -1,9 +1,11 @@
 package io.github.bsamsonov.listenreadkit.core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -28,25 +30,40 @@ public final class OnlineVariants {
 
     private OnlineVariants() {}
 
+    /** The translations of {@code word} which {@code dict}, the dictionary of {@code lang}, does not contradict. Not for the main thread. */
+    public static List<String> plausible(String word, String lang, List<Match> matches, WordDict dict) {
+        return plausible(word, lang, matches, dict::translatesInto);
+    }
+
     /**
      * Up to {@link #LIMIT} translations, the machine's first; empty if there is no plausible one. {@code known} says whether
      * the dictionary uses a text in its translations: it tells a real cognate from a word copied in Cyrillic letters.
+     * A line of the memory needs support, as anybody could have put it there (pre: "a naked teenager"): a translation of the
+     * machine beside it, another line which says the same, or the same sound.
      */
-    public static List<String> plausible(String word, String lang, List<Match> matches, Predicate<String> known) {
+    static List<String> plausible(String word, String lang, List<Match> matches, Predicate<String> known) {
         String wanted = plain(word);
         List<String> found = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (boolean machine : new boolean[]{true, false}) {
-            for (Match m : matches) {
-                if (m.machine() != machine || m.translation() == null || m.segment() == null) continue;
-                if (!plain(m.segment()).equals(wanted)) continue;   // the memory also gives similar words
-                String text = clean(m);
-                if (text == null || !translated(wanted, text, lang, known) || !seen.add(text.toLowerCase(Locale.ROOT))) continue;
-                found.add(text);
-                if (found.size() == LIMIT) return found;
-            }
+        List<String> memory = new ArrayList<>();
+        Map<String, Integer> times = new HashMap<>();
+        for (Match m : matches) {
+            if (m.translation() == null || m.segment() == null) continue;
+            if (!plain(m.segment()).equals(wanted)) continue;   // the memory also gives similar words
+            String text = clean(m);
+            if (text == null || !translated(wanted, text, lang, known)) continue;
+            if (!m.machine()) {
+                memory.add(text);
+                times.merge(text.toLowerCase(Locale.ROOT), 1, Integer::sum);
+            } else if (seen.add(text.toLowerCase(Locale.ROOT))) found.add(text);
         }
-        return found;
+        boolean machine = !found.isEmpty();
+        for (String text : memory) {
+            String lower = text.toLowerCase(Locale.ROOT);
+            // A text of the same sound has already been found in the dictionary.
+            if ((machine || times.get(lower) > 1 || CYRILLIC.contains(lang) && sameSound(wanted, lower)) && seen.add(lower)) found.add(text);
+        }
+        return found.size() > LIMIT ? List.copyOf(found.subList(0, LIMIT)) : found;
     }
 
     /** One line without the marks around it, null if it is no translation of a word. */
@@ -64,8 +81,10 @@ public final class OnlineVariants {
         String lower = text.toLowerCase(Locale.ROOT);
         if (!CYRILLIC.contains(lang)) return !(" " + plain(lower).replaceAll("[^\\p{L}']+", " ") + " ").contains(" " + word + " ");
         if (lower.codePoints().anyMatch(c -> Character.isLetter(c) && Character.UnicodeScript.of(c) != Character.UnicodeScript.CYRILLIC)) return false;
-        return similarity(english(word), latin(lower)) < SAME_WORD || known.test(lower);
+        return !sameSound(word, lower) || known.test(lower);
     }
+
+    private static boolean sameSound(String word, String text) { return similarity(english(word), latin(text)) >= SAME_WORD; }
 
     private static String plain(String text) {
         return text.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("^[\\s\\p{Punct}]+|[\\s\\p{Punct}]+$", "");

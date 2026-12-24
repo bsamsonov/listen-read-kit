@@ -26,9 +26,9 @@ final class OnlineVariantsTest {
         for (String[] copy : new String[][]{{"guzzlas", "гуззласы"}, {"merthan", "мертан"}, {"raxidike", "раксидик"}, {"dory", "дори"},
                 {"roke", "рокэ"}, {"majentra", "мажентра"}, {"bhagaba", "Бхагаба"}}) eq(List.of(), ru(copy[0], machine(copy[1])));
         eq(List.of(), ru("weps", memory("wEPS"), memory("weps")));
-        eq(List.of("УЗИ-тест"), ru("ut", memory("u<g id=\"2\">t</g>"), memory("УЗИ-тест")));
+        eq(List.of("УЗИ-тест"), ru("ut", memory("u<g id=\"2\">t</g>"), memory("УЗИ-тест"), memory("УЗИ-тест")));
         eq(List.of("логическое следствие"), ru("sequitur", new Match("sequitur technology", "технология:", false), machine("логическое следствие")));
-        eq(List.of("пробуждение"), ru("wakening", new Match("Wakening.", "пробуждение.", false)));
+        eq(List.of("пробуждение"), ru("wakening", new Match("Wakening.", "пробуждение.", false), memory("Пробуждение")));
         eq(List.of("механик"), OnlineVariants.plausible("Mech’s", "ru", List.of(new Match("mech's", "механик", true)), KNOWN::contains));
         eq(List.of(), ru("gonna", new Match("gonna", null, true), new Match(null, "буду", true)));
         eq(List.of(), ru("gonna", machine("x".repeat(3) + "буду".repeat(30))));
@@ -39,6 +39,12 @@ final class OnlineVariantsTest {
         eq(List.of("blask"), OnlineVariants.plausible("glitz", "pl", List.of(memoryOf("glitz", "Glitz"), new Match("glitz", "blask", true)), t -> false));
         eq(List.of(), OnlineVariants.plausible("jangle", "de", List.of(memoryOf("jangle", "Jangle pop")), t -> false));
         eq(List.of("белькотіння"), OnlineVariants.plausible("gibbering", "uk", List.of(new Match("gibbering", "белькотіння", true)), t -> false));
+        // One line of the memory with nothing to support it can be anything.
+        eq(List.of(), ru("pre", memory("обнаженный подросток"), memory("пред"), memory("до")));
+        eq(List.of(), ru("le", memory("ХХХ"), machine("le")));
+        eq(List.of("грудина"), ru("sternum", memory("грудина"), memory("кость"), memory("Грудина")));
+        eq(List.of("навязчивый", "Одержимым"), ru("obsessive", new Match("Obsessive.", "Одержимым.", false), machine("навязчивый")));
+        eq(List.of(), OnlineVariants.plausible("jangle", "de", List.of(memoryOf("jangle", "Geklimper")), t -> true));
         System.out.println("OnlineVariantsTest: ok");
     }
 
