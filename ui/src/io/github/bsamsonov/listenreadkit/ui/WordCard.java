@@ -186,7 +186,7 @@ public final class WordCard extends LinearLayout {
     private final Button translateWord;
     /** The row of the translate buttons. */
     private final View translationBar;
-    /** For a translation of the reader's own, shown after its button or Edit. */
+    /** For a translation of the reader's own, shown after its button or Edit. Empty over an answer: what is in it is kept. */
     private final EditText own;
 
     private volatile Words words;
@@ -351,9 +351,9 @@ public final class WordCard extends LinearLayout {
     /** Empty while the field is closed. */
     private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
 
-    private void offerOwnTranslation() {
+    private void offerOwnTranslation(int style) {
         Button b = Ui.button(activity, false, colors);
-        Ui.style(b, Ui.SECOND, colors);
+        Ui.style(b, style, colors);
         b.setTextSize(18);
         b.setText(R.string.kit_own_translation);
         b.setOnClickListener(v -> { Ui.buzz(v); openOwnTranslation(); });
@@ -804,7 +804,7 @@ public final class WordCard extends LinearLayout {
             if (part.entry() != null) addEntries(senses, List.of(part.entry()));
             else senses.addView(affix(part.affix()));
         }
-        offerOwnTranslation();
+        offerOwnTranslation(Ui.SECOND);
         if (hint != null) senses.addView(hint);
     }
 
@@ -945,6 +945,7 @@ public final class WordCard extends LinearLayout {
         if (result.doubtful()) addEntries(senses, List.of(result.entry()));
         else showEntries(List.of(result.entry()));
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
+        offerOwnTranslation(Ui.OUTLINE);   // the answer may be wrong; a pale button would look like one more chosen sense
         message("");
         unknownPhrase = false;
         fileOnly = false;

@@ -2,8 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.6.1 (2026-12-24)
+## 0.7.0 (2026-12-24)
 
+- The "Own translation" button stands under the answer of a `TranslationSource` too, for a word or a phrase the dictionary lacks:
+  the answer may be wrong. The reader's own translation is then shown instead, and the source is not asked again.
 - `WordCard` takes its colors once, when it is created. In an activity that handles `uiMode` itself, a row added to an open card
   after a change between day and night had the colors of the new theme on the background of the old one, and could not be read.
 

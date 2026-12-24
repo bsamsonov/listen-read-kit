@@ -89,7 +89,8 @@ Without this the field works, but on a small screen little of it is seen while t
    Senses of one headword can be combined; a sense of another headword starts the choice over.
 3. When a word is found in the reader's own dictionary, its senses are shown first, with Edit and Delete buttons.
    Otherwise, when a word is not found, the translation source is asked, if there is one. While it works, a single word can already be saved
-   to the file without a translation; a selected phrase cannot.
+   to the file without a translation; a selected phrase cannot. Under its answer there is the Own translation button, for an answer
+   that is wrong; the field opens empty.
 4. The save button reads "To Anki" or "To file". The saved translation is the chosen senses in the order of tapping, joined with `; `.
    The saved word is the headword of the chosen senses, or the selected text when there is no entry.
 5. A word is written to `words.tsv` first, then copied to Downloads, then added to AnkiDroid. A word without a translation,
