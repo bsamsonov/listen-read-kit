@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -27,12 +28,15 @@ public final class OwnTranslations {
 
     public WordDict.Entry find(String word, String lang) throws IOException {
         synchronized (OwnTranslations.class) {
-            List<Row> rows = matching(bytes(), word, lang);
-            if (rows.isEmpty()) return null;
-            List<WordDict.Sense> senses = new ArrayList<>();
-            for (Row row : rows) senses.add(new WordDict.Sense(row.fields[2], "", row.fields[3]));
-            return new WordDict.Entry(rows.get(0).fields[0], senses);
+            return entry(matching(bytes(), word, lang));
         }
+    }
+
+    private static WordDict.Entry entry(List<Row> rows) {
+        if (rows.isEmpty()) return null;
+        List<WordDict.Sense> senses = new ArrayList<>();
+        for (Row row : rows) senses.add(new WordDict.Sense(row.fields[2], "", row.fields[3]));
+        return new WordDict.Entry(rows.get(0).fields[0], senses);
     }
 
     /** Returns true only when an earlier translation was replaced. */
@@ -51,15 +55,36 @@ public final class OwnTranslations {
         }
     }
 
-    /** Puts back a record as {@link #find} gave it, with its word and all its rows. */
-    void restore(WordDict.Entry record, String lang, LocalDate changed) throws IOException {
+    /** The rows of a word as they are in the file, for {@link #restore}; null if there are none. */
+    String record(String word, String lang) throws IOException {
+        synchronized (OwnTranslations.class) {
+            return record(bytes(), word, lang);
+        }
+    }
+
+    private static String record(byte[] bytes, String word, String lang) {
+        List<Row> rows = matching(bytes, word, lang);
+        if (rows.isEmpty()) return null;
+        ByteArrayOutputStream record = new ByteArrayOutputStream();
+        for (Row row : rows) {
+            int end = row == rows.get(rows.size() - 1) ? row.textEnd : row.end;
+            record.write(bytes, row.start, end - row.start);
+        }
+        return new String(record.toByteArray(), UTF_8);
+    }
+
+    /** What {@link #find} would give for a {@link #record}. */
+    static WordDict.Entry entry(String record, String word, String lang) {
+        return record == null ? null : entry(matching((HEADER + record).getBytes(UTF_8), word, lang));
+    }
+
+    /** Puts back the rows {@link #record} gave, null for none. Returns whether the file has changed. */
+    boolean restore(String word, String lang, String record) throws IOException {
         synchronized (OwnTranslations.class) {
             byte[] bytes = bytes();
-            List<String> lines = new ArrayList<>();
-            for (WordDict.Sense sense : record.senses) {
-                lines.add(String.join("\t", record.headword, lang, sense.pos, sense.translations, changed.toString()));
-            }
-            rewrite(bytes, matching(bytes, record.headword, lang), String.join("\n", lines));
+            if (Objects.equals(record, record(bytes, word, lang))) return false;
+            rewrite(bytes, matching(bytes, word, lang), record);
+            return true;
         }
     }
 

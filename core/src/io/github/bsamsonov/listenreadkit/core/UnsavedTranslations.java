@@ -13,76 +13,115 @@ import java.util.Objects;
  */
 @Internal
 public final class UnsavedTranslations {
-    /** Without a translation: the record is to be removed from the file. */
-    private record Typed(String word, String lang, String translation) {
+    /** Text the reader typed, or, when an edit was cancelled, the {@code record} which is to be in the file again, null for none. */
+    private record Kept(String word, String lang, String text, Edit edit, boolean restores, String record) {
         /** The comparison of the file: with another one an older text could come back over a newer. */
         boolean is(String otherWord, String otherLang) {
             return Objects.equals(lang, otherLang) && WordActions.key(word).equalsIgnoreCase(WordActions.key(otherWord));
+        }
+
+        WordDict.Entry entry() {
+            return restores ? OwnTranslations.entry(record, word, lang)
+                    : new WordDict.Entry(WordActions.line(word), List.of(new WordDict.Sense("", "", text)));
+        }
+    }
+
+    /** One edit of a translation, which may be written several times and then cancelled. */
+    public static final class Edit {
+        private String word, lang;
+        /** What was kept for the word when the edit was first written. */
+        private Kept keptBefore;
+        /** What was in the file; unknown until the file could be read, and then the edit is not in it. */
+        private String recordBefore;
+        private boolean read;
+
+        private void begin(String word, String lang, Kept kept) {
+            if (this.word != null) return;
+            this.word = word;
+            this.lang = lang;
+            keptBefore = kept;
+        }
+
+        private void read(OwnTranslations own) throws IOException {
+            if (read) return;
+            recordBefore = own.record(word, lang);
+            read = true;
         }
     }
 
     /** {@code changed}: the file is not as it was; {@code replaced}: an earlier translation was replaced. */
     public record Stored(boolean changed, boolean replaced) {}
 
-    private final List<Typed> kept = new ArrayList<>();
+    private final List<Kept> kept = new ArrayList<>();
+    /** The last edit of each word, as long as nobody has changed the word after it. */
+    private final List<Edit> last = new ArrayList<>();
 
     /** As {@link OwnTranslations#put}; what could not be written is kept. */
-    public synchronized Stored put(OwnTranslations own, String word, String lang, String translation, LocalDate changed)
+    public Stored put(OwnTranslations own, String word, String lang, String translation, LocalDate changed) throws IOException {
+        return put(own, word, lang, translation, changed, new Edit());
+    }
+
+    /** With the {@code edit} the translation belongs to, for {@link #cancel}. */
+    public synchronized Stored put(OwnTranslations own, String word, String lang, String translation, LocalDate changed, Edit edit)
             throws IOException {
+        edit.begin(word, lang, kept(word, lang));
+        Kept typed = new Kept(word, lang, WordActions.ownTranslation(translation), edit, false, null);
         try {
-            Stored stored = store(own, new Typed(word, lang, translation), changed);
-            kept.removeIf(t -> t.is(word, lang));
+            Stored stored = store(own, typed, changed);
+            forget(word, lang);
+            last.add(edit);
             return stored;
         } catch (IOException | RuntimeException e) {
-            String text = WordActions.ownTranslation(translation);
-            if (!text.isEmpty()) {
-                kept.removeIf(t -> t.is(word, lang));
-                kept.add(new Typed(word, lang, text));
+            if (!typed.text.isEmpty()) {
+                forget(word, lang);
+                last.add(edit);
+                kept.add(typed);
             }
             throw e;
         }
     }
 
-    private static Stored store(OwnTranslations own, Typed typed, LocalDate changed) throws IOException {
-        boolean known = own.find(typed.word, typed.lang) != null;
-        if (typed.translation == null) {
-            own.remove(typed.word, typed.lang);
-            return new Stored(known, false);
-        }
-        boolean replaced = own.put(typed.word, typed.lang, typed.translation, changed);
+    private Kept kept(String word, String lang) {
+        for (Kept k : kept) if (k.is(word, lang)) return k;
+        return null;
+    }
+
+    private void forget(String word, String lang) {
+        kept.removeIf(k -> k.is(word, lang));
+        Kept same = new Kept(word, lang, null, null, false, null);
+        last.removeIf(e -> same.is(e.word, e.lang));
+    }
+
+    private static Stored store(OwnTranslations own, Kept k, LocalDate changed) throws IOException {
+        if (k.restores) return new Stored(own.restore(k.word, k.lang, k.record), false);
+        k.edit.read(own);
+        boolean known = own.find(k.word, k.lang) != null;
+        boolean replaced = own.put(k.word, k.lang, k.text, changed);
         return new Stored(replaced || !known, replaced);
     }
 
     /**
-     * Takes back an edit which has been written: {@code written} is its text, {@code before} the record it replaced, null if there
-     * was none. A later edit, of another card, stays. Returns whether the file has changed.
+     * The word becomes what it was before the first {@link #put} of the edit, in the file and among what is kept. If it cannot be
+     * written, that waits as a typed text does. A later change of the word, by another card, stays. Returns whether the file has changed.
      */
-    public synchronized boolean restore(OwnTranslations own, String word, String lang, String written, WordDict.Entry before,
-            LocalDate changed) throws IOException {
-        boolean waiting = kept.removeIf(t -> t.is(word, lang) && written.equals(t.translation));
+    public synchronized boolean cancel(OwnTranslations own, Edit edit) throws IOException {
+        if (!last.contains(edit)) return false;
+        forget(edit.word, edit.lang);
+        Kept before = edit.keptBefore;
         try {
-            WordDict.Entry now = find(own, word, lang);
-            if (now == null || !written.equals(joined(now))) return false;
-            if (before == null) own.remove(word, lang);
-            else own.restore(before, lang, changed);
-            return true;
+            return edit.read && own.restore(edit.word, edit.lang, edit.recordBefore);
         } catch (IOException | RuntimeException e) {
-            // An edit that was waiting has not reached the file, and what is there needs no change
-            if (!waiting) kept.add(new Typed(word, lang, before == null ? null : joined(before)));
+            if (before == null) before = new Kept(edit.word, edit.lang, null, null, true, edit.recordBefore);
             throw e;
+        } finally {
+            if (before != null) kept.add(before);
         }
-    }
-
-    private static String joined(WordDict.Entry record) {
-        List<String> texts = new ArrayList<>();
-        for (WordDict.Sense sense : record.senses) texts.add(sense.translations);
-        return WordActions.ownTranslation(String.join("; ", texts));
     }
 
     /** Writes what is kept, if that is possible now. Returns whether the file has changed. */
     public synchronized boolean retry(OwnTranslations own, LocalDate changed) {
         boolean any = false;
-        for (Iterator<Typed> i = kept.iterator(); i.hasNext(); ) {
+        for (Iterator<Kept> i = kept.iterator(); i.hasNext(); ) {
             try {
                 any |= store(own, i.next(), changed).changed;
                 i.remove();
@@ -95,15 +134,12 @@ public final class UnsavedTranslations {
 
     /** What the reader typed last: kept here or in the file. */
     public synchronized WordDict.Entry find(OwnTranslations own, String word, String lang) throws IOException {
-        for (Typed t : kept) {
-            if (!t.is(word, lang)) continue;
-            return t.translation == null ? null : new WordDict.Entry(WordActions.line(t.word), List.of(new WordDict.Sense("", "", t.translation)));
-        }
-        return own.find(word, lang);
+        Kept k = kept(word, lang);
+        return k == null ? own.find(word, lang) : k.entry();
     }
 
     public synchronized void remove(OwnTranslations own, String word, String lang) throws IOException {
         own.remove(word, lang);
-        kept.removeIf(t -> t.is(word, lang));
+        forget(word, lang);
     }
 }

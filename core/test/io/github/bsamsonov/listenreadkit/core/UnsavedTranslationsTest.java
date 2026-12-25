@@ -86,62 +86,121 @@ final class UnsavedTranslationsTest {
     private static void cancelledEdit(OwnTranslations own, UnsavedTranslations unsaved, Path file) throws IOException {
         // There was no own translation
         String typed = "опечатка";
-        unsaved.put(own, "owl", "ru", typed, DATE);
-        eq(true, unsaved.restore(own, "owl", "ru", typed, null, DATE));
+        UnsavedTranslations.Edit edit = new UnsavedTranslations.Edit();
+        eq(false, unsaved.cancel(own, edit));
+        unsaved.put(own, "owl", "ru", typed, DATE, edit);
+        eq(true, unsaved.cancel(own, edit));
         eq(null, unsaved.find(own, "owl", "ru"));
-        eq(false, unsaved.restore(own, "owl", "ru", typed, null, DATE));
+        eq(false, unsaved.cancel(own, edit));
 
         // Neither the edit nor the cancelling reaches the file: the edit must not come back when the file is well again
         String without = Files.readString(file);
         Files.writeString(file, "another format");
-        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE));
-        fails(() -> unsaved.restore(own, "owl", "ru", typed, null, DATE));
+        UnsavedTranslations.Edit unwritten = new UnsavedTranslations.Edit();
+        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, unwritten));
+        eq(false, unsaved.cancel(own, unwritten));
         Files.writeString(file, without);
         eq(null, unsaved.find(own, "owl", "ru"));
         eq(false, unsaved.retry(own, DATE));
 
         // The edit is in the file and cannot be removed now: it is not shown, and it is removed later
-        unsaved.put(own, "owl", "ru", typed, DATE);
+        UnsavedTranslations.Edit stuck = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", typed, DATE, stuck);
         String edited = Files.readString(file);
         Files.writeString(file, "another format");
-        fails(() -> unsaved.restore(own, "owl", "ru", typed, null, DATE));
+        fails(() -> unsaved.cancel(own, stuck));
         Files.writeString(file, edited);
         eq(null, unsaved.find(own, "owl", "ru"));
         eq(true, unsaved.retry(own, DATE));
         eq(null, own.find("owl", "ru"));
 
-        // There was one of two rows, with its spelling: it comes back as it was, in its language only
-        Files.writeString(file, without + "Owl\tru\tnoun\tсова\t" + DATE + "\nOwl\tru\tverb\tухать\t" + DATE + "\n");
+        // There were two rows, with their spelling and dates: they come back as they were, in their language only
+        Files.writeString(file, without + "Owl\tru\tnoun\tсова\t2026-12-01\nowl\tru\tverb\tухать\t2026-12-02\n");
         unsaved.put(own, "owl", "de", "Eule", DATE);
         String before = Files.readString(file);
-        WordDict.Entry old = unsaved.find(own, "owl", "ru");
-        unsaved.put(own, "owl", "ru", typed, DATE);
-        eq(true, unsaved.restore(own, "owl", "ru", typed, old, DATE));
+        edit = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", "черновик", DATE, edit);
+        unsaved.put(own, "owl", "ru", typed, DATE, edit);
+        eq(true, unsaved.cancel(own, edit));
         eq(before, Files.readString(file));
 
         // The edit has not reached the file: it must not get there later either
+        UnsavedTranslations.Edit late = new UnsavedTranslations.Edit();
         Files.writeString(file, "another format");
-        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE));
+        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, late));
         Files.writeString(file, before);
-        eq(false, unsaved.restore(own, "owl", "ru", typed, old, DATE));
+        eq(false, unsaved.cancel(own, late));
         eq(false, unsaved.retry(own, DATE));
         eq(before, Files.readString(file));
 
-        // The old one cannot be written now: it is kept as what the reader typed last
-        unsaved.put(own, "owl", "ru", typed, DATE);
+        // It has got there with a later tap on a word
+        UnsavedTranslations.Edit retried = new UnsavedTranslations.Edit();
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, retried));
+        Files.writeString(file, before);
+        eq(true, unsaved.retry(own, DATE));
+        eq(true, unsaved.cancel(own, retried));
+        eq(before, Files.readString(file));
+
+        // The app is left twice, and only the first text reaches the file: nothing of the edit stays
+        UnsavedTranslations.Edit twice = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", "черновик", DATE, twice);
         edited = Files.readString(file);
         Files.writeString(file, "another format");
-        fails(() -> unsaved.restore(own, "owl", "ru", typed, old, DATE));
+        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, twice));
         Files.writeString(file, edited);
-        eq("сова; ухать", text(unsaved.find(own, "owl", "ru")));
-        eq(true, unsaved.retry(own, DATE));
-        eq("сова; ухать", text(own.find("owl", "ru")));
+        eq(true, unsaved.cancel(own, twice));
+        eq(before, Files.readString(file));
+        eq(false, unsaved.retry(own, DATE));
 
-        // Another card has changed the word since: that edit is not cancelled
-        unsaved.put(own, "owl", "ru", typed, DATE);
-        unsaved.put(own, "owl", "ru", "филин", DATE);
-        eq(false, unsaved.restore(own, "owl", "ru", typed, old, DATE));
-        eq("филин", text(own.find("owl", "ru")));
+        // The old rows cannot be written now: they are shown, and they come back later as they were
+        UnsavedTranslations.Edit full = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", typed, DATE, full);
+        edited = Files.readString(file);
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.cancel(own, full));
+        Files.writeString(file, edited);
+        eq("сова", text(unsaved.find(own, "owl", "ru")));
+        eq(2, unsaved.find(own, "owl", "ru").senses.size());
+        eq(true, unsaved.retry(own, DATE));
+        eq(before, Files.readString(file));
+
+        // Before the edit there was a text the file had not taken: it waits again, whether the edit has been written or not
+        for (boolean written : new boolean[] {false, true}) {
+            Files.writeString(file, "another format");
+            fails(() -> unsaved.put(own, "owl", "ru", "филин", DATE));
+            UnsavedTranslations.Edit over = new UnsavedTranslations.Edit();
+            if (written) {
+                Files.writeString(file, before);
+                unsaved.put(own, "owl", "ru", typed, DATE, over);
+            } else fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, over));
+            eq(written, unsaved.cancel(own, over));
+            Files.writeString(file, before);
+            eq("филин", text(unsaved.find(own, "owl", "ru")));
+            eq(true, unsaved.retry(own, DATE));
+            eq("филин", text(own.find("owl", "ru")));
+            Files.writeString(file, before);
+        }
+
+        // Another card has changed the word since, be it to the same text: that edit is not cancelled, now or later
+        for (String other : new String[] {"филин", typed}) {
+            UnsavedTranslations.Edit older = new UnsavedTranslations.Edit();
+            unsaved.put(own, "owl", "ru", typed, DATE, older);
+            unsaved.put(own, "owl", "ru", "филин", DATE);
+            unsaved.put(own, "owl", "ru", other, DATE);
+            edited = Files.readString(file);
+            Files.writeString(file, "another format");
+            eq(false, unsaved.cancel(own, older));
+            Files.writeString(file, edited);
+            eq(false, unsaved.cancel(own, older));
+            eq(false, unsaved.retry(own, DATE));
+            eq(other, text(own.find("owl", "ru")));
+        }
+        UnsavedTranslations.Edit deleted = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", typed, DATE, deleted);
+        unsaved.remove(own, "owl", "ru");
+        eq(false, unsaved.cancel(own, deleted));
+        eq(null, unsaved.find(own, "owl", "ru"));
     }
 
     private static String text(WordDict.Entry entry) { return entry.senses.get(0).translations; }

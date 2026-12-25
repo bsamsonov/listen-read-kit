@@ -237,6 +237,8 @@ public final class WordCard extends LinearLayout {
     private int topOwnCount;
     private AlertDialog deleteDialog;
     private TranslationEdit edit;
+    /** The same edit for the file. */
+    private UnsavedTranslations.Edit storedEdit;
     /** The own translation the edit may replace, null if there is none. */
     private WordDict.Entry ownBeforeEdit;
     private boolean correctedBeforeEdit;
@@ -433,6 +435,7 @@ public final class WordCard extends LinearLayout {
         TranslationEdit opened = new TranslationEdit(words.word(), chosen.isEmpty() ? null : entry,
                 chosen, dictionaryEntries, ownEntries, parts);
         edit = opened;
+        storedEdit = new UnsavedTranslations.Edit();
         ownBeforeEdit = CardTranslations.find(opened.word(), ownEntries);
         correctedBeforeEdit = ownBeforeEdit != null && correctedSenses.containsAll(ownBeforeEdit.senses);
         GradientDrawable background = Ui.filled(activity, focus ? colors.selected : 0, 10);
@@ -510,11 +513,12 @@ public final class WordCard extends LinearLayout {
         if (edit.corrects() || previous != null) correctedSenses.add(sense);
         updateDelete();
 
+        UnsavedTranslations.Edit stored = storedEdit;
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
             try {
                 OwnTranslations own = new OwnTranslations(ownFile(app));
-                if (UNSAVED.put(own, word, target, text, LocalDate.now()).changed()) exportOwn(app);
+                if (UNSAVED.put(own, word, target, text, LocalDate.now(), stored).changed()) exportOwn(app);
             } catch (IOException | RuntimeException e) {
                 ownFailed(app, e);
             }
@@ -548,9 +552,9 @@ public final class WordCard extends LinearLayout {
 
     /** The app has been left during the edit, and the text is already in the file. */
     private void takeBackWritten() {
-        String word = edit.word(), written = edit.written(), target = lang;
         WordDict.Entry before = ownBeforeEdit;
-        forgetOwn(CardTranslations.find(word, ownEntries));
+        UnsavedTranslations.Edit stored = storedEdit;
+        forgetOwn(CardTranslations.find(edit.word(), ownEntries));
         if (before != null) {
             ownEntries.add(before);
             if (correctedBeforeEdit) correctedSenses.addAll(before.senses);
@@ -558,7 +562,7 @@ public final class WordCard extends LinearLayout {
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
             try {
-                if (UNSAVED.restore(new OwnTranslations(ownFile(app)), word, target, written, before, LocalDate.now())) exportOwn(app);
+                if (UNSAVED.cancel(new OwnTranslations(ownFile(app)), stored)) exportOwn(app);
             } catch (IOException | RuntimeException e) {
                 ownFailed(app, e);
             }

@@ -113,7 +113,8 @@ after a refusal words go to the file.
 Copy puts the word and the field's text on the clipboard. Delete is available for an existing own translation and asks for
 confirmation. Done and Back keep a changed translation in `own_translations.tsv` and select it on the card. Closing or replacing
 the card keeps the edit too. Stopping the activity stores changed text and leaves the field open. An empty field leaves the
-earlier translation intact. The save button leaves the field and saves the resulting selection to `words.tsv` and AnkiDroid.
+earlier translation intact. While the translation is edited, the card has only Cancel and Done below. Cancel brings the card and `own_translations.tsv` back to
+what they were before the edit, even if the activity was stopped during it. The word is saved from the card, after the edit.
 Editing or deleting a translation leaves existing notes and saved words intact.
 
 If the dictionary cannot be opened, the card shows the exception message. The reader's own entry is still available
