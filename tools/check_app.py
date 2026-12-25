@@ -18,15 +18,21 @@ HOST_CALLS = ('onBack', 'onStart', 'onStop', 'onDestroy', 'onRequestPermissionsR
 COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|/\*.*?\*/|//[^\n]*', re.S)
 CREATED = re.compile(r'(?:\b(\w+)\s*=\s*)?\bnew\s+(?:[\w.]+\.)?WordCard\s*\(')
 
+ANY = r'\b(?!super\b|this\b)\w+(?:\(\))?'
+
 
 def missing_calls(text, others=''):
-    """The calls nobody makes on the card this file creates. {others} is the rest of the app, such as the layout around the card."""
+    """The calls nobody makes on the card this file creates. {others}: the files without a card of their own, such as the layout around it."""
     code, others = (COMMENT.sub(lambda m: m[0] if m[0].startswith('"') else ' ', t) for t in (text, others))
     missing = []
     for card in sorted({m.group(1) or '' for m in CREATED.finditer(code)}):
         # A card without a name of its own: any receiver but the activity itself
-        receiver = rf'\b{card}' if card else r'\b(?!super\b|this\b)\w+(?:\(\))?'
-        missing += [call for call in HOST_CALLS if not re.search(rf'{receiver}\s*(?:\.|::)\s*{call}\b', code + '\n' + others)]
+        receiver = rf'\b{card}' if card else ANY
+        for call in HOST_CALLS:
+            # Only a WordCard has setLowRoom, whatever the layout around it calls the card.
+            other = ANY if call == 'setLowRoom' else receiver
+            if not any(re.search(rf'{who}\s*(?:\.|::)\s*{call}\b', where) for who, where in ((receiver, code), (other, others))):
+                missing.append(call)
     return missing
 
 
@@ -35,7 +41,7 @@ def main(folders):
     texts = {file: file.read_text(encoding='utf-8') for folder in folders
              for file in ([Path(folder)] if Path(folder).is_file() else sorted(Path(folder).rglob('*.java')))}
     for file, text in texts.items():
-        for call in missing_calls(text, '\n'.join(t for f, t in texts.items() if f != file)):
+        for call in missing_calls(text, '\n'.join(t for t in texts.values() if not CREATED.search(t))):
             print(f'{file}: WordCard.{call} is not called, see "Connecting the word card" in the README of the kit')
             result = 1
     return result

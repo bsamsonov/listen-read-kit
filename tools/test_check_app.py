@@ -25,6 +25,8 @@ class AppTest(unittest.TestCase):
         text = 'card = new WordCard(this, null, config);\n' + CALLS.replace('card.setLowRoom();', '')
         self.assertEqual(['setLowRoom'], check_app.missing_calls(text))
         self.assertEqual([], check_app.missing_calls(text, 'activity.card.setLowRoom(low);'))
+        self.assertEqual([], check_app.missing_calls(text, 'panel.setLowRoom(low);'))
+        self.assertEqual(['setLowRoom'], check_app.missing_calls(text, 'player.onStart();'))
 
     def test_calls_of_others_and_comments_do_not_count(self):
         text = 'card = new WordCard(this, null, config);\n' + CALLS.replace('card.onStart();', 'super.onStart(); player.onStart();') \
@@ -41,6 +43,13 @@ class AppTest(unittest.TestCase):
         for call in check_app.HOST_CALLS:
             self.assertRegex(card, rf'\b{call}\(')
             self.assertRegex(table, rf'`(?:card\.)?{call}\b')
+
+    def test_one_activity_does_not_answer_for_another(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            for name, calls in ('A', CALLS), ('B', CALLS.replace('card.onBack();', 'card.close();')):
+                Path(folder, name + '.java').write_text('card = new WordCard(this, null, config);\n' + calls, encoding='utf-8')
+            self.assertEqual(1, check_app.main([folder]))
+        self.assertEqual(['B.java: WordCard.onBack is not called'], re.findall(r'\w+\.java: WordCard\.\w+ is not called', out.getvalue()))
 
     def test_both_checks_run(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
