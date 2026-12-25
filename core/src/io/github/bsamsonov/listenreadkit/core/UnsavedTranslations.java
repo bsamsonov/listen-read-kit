@@ -2,11 +2,10 @@ package io.github.bsamsonov.listenreadkit.core;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.Objects;
 
 /**
  * The reader's own translations which the file has not taken, for example because the phone is full. The field they were typed
@@ -14,27 +13,31 @@ import java.util.Map;
  */
 @Internal
 public final class UnsavedTranslations {
-    private record Typed(String word, String lang, String translation) {}
+    private record Typed(String word, String lang, String translation) {
+        /** The comparison of the file: with another one an older text could come back over a newer. */
+        boolean is(String otherWord, String otherLang) {
+            return Objects.equals(lang, otherLang) && WordActions.key(word).equalsIgnoreCase(WordActions.key(otherWord));
+        }
+    }
 
     /** {@code changed}: the file is not as it was; {@code replaced}: an earlier translation was replaced. */
     public record Stored(boolean changed, boolean replaced) {}
 
-    private final Map<List<String>, Typed> kept = new LinkedHashMap<>();
-
-    private static List<String> key(String word, String lang) {
-        return List.of(WordActions.key(word).toLowerCase(Locale.ROOT), lang);
-    }
+    private final List<Typed> kept = new ArrayList<>();
 
     /** As {@link OwnTranslations#put}; what could not be written is kept. */
     public synchronized Stored put(OwnTranslations own, String word, String lang, String translation, LocalDate changed)
             throws IOException {
         try {
             Stored stored = store(own, new Typed(word, lang, translation), changed);
-            kept.remove(key(word, lang));
+            kept.removeIf(t -> t.is(word, lang));
             return stored;
         } catch (IOException | RuntimeException e) {
             String text = WordActions.ownTranslation(translation);
-            if (!text.isEmpty()) kept.put(key(word, lang), new Typed(word, lang, text));
+            if (!text.isEmpty()) {
+                kept.removeIf(t -> t.is(word, lang));
+                kept.add(new Typed(word, lang, text));
+            }
             throw e;
         }
     }
@@ -48,12 +51,12 @@ public final class UnsavedTranslations {
     /** Writes what is kept, if that is possible now. Returns whether the file has changed. */
     public synchronized boolean retry(OwnTranslations own, LocalDate changed) {
         boolean any = false;
-        for (Iterator<Typed> i = kept.values().iterator(); i.hasNext(); ) {
+        for (Iterator<Typed> i = kept.iterator(); i.hasNext(); ) {
             try {
                 any |= store(own, i.next(), changed).changed;
                 i.remove();
             } catch (IOException | RuntimeException e) {
-                break;   // the next one would fail the same way; the reader has been told
+                // It stays; the reader has been told. The next one may be shorter and fit
             }
         }
         return any;
@@ -61,13 +64,14 @@ public final class UnsavedTranslations {
 
     /** What the reader typed last: kept here or in the file. */
     public synchronized WordDict.Entry find(OwnTranslations own, String word, String lang) throws IOException {
-        Typed typed = kept.get(key(word, lang));
-        if (typed == null) return own.find(word, lang);
-        return new WordDict.Entry(WordActions.line(typed.word), List.of(new WordDict.Sense("", "", typed.translation)));
+        for (Typed t : kept) {
+            if (t.is(word, lang)) return new WordDict.Entry(WordActions.line(t.word), List.of(new WordDict.Sense("", "", t.translation)));
+        }
+        return own.find(word, lang);
     }
 
     public synchronized void remove(OwnTranslations own, String word, String lang) throws IOException {
         own.remove(word, lang);
-        kept.remove(key(word, lang));
+        kept.removeIf(t -> t.is(word, lang));
     }
 }

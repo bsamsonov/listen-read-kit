@@ -56,6 +56,22 @@ final class UnsavedTranslationsTest {
             unsaved.remove(own, "fox", "ru");
             eq(null, unsaved.find(own, "fox", "ru"));
             eq(false, unsaved.retry(own, DATE));
+
+            // One word for the file, whatever its letters become in lower case: the older text must not come back
+            Files.writeString(file, "another format");
+            fails(() -> unsaved.put(own, "D\u0130Y", "ru", "старое", DATE));
+            Files.writeString(file, saved);
+            unsaved.put(own, "DIY", "ru", "новое", DATE);
+            eq(false, unsaved.retry(own, DATE));
+            eq("новое", text(unsaved.find(own, "DIY", "ru")));
+
+            // One that cannot be written does not hold up the others
+            Files.writeString(file, "another format");
+            fails(() -> unsaved.put(own, "fox", null, "x", DATE));
+            fails(() -> unsaved.put(own, "bear", "ru", "медведь", DATE));
+            Files.writeString(file, saved);
+            eq(true, unsaved.retry(own, DATE));
+            eq("медведь", text(own.find("bear", "ru")));
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(folder);
@@ -71,7 +87,7 @@ final class UnsavedTranslationsTest {
     private static void fails(Operation operation) {
         try {
             operation.run();
-        } catch (IOException expected) {
+        } catch (IOException | NullPointerException expected) {
             return;
         }
         throw new AssertionError("written");
