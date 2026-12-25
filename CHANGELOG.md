@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.8.0 (unreleased)
+## 0.8.0 (2026-12-25)
 
 - An own translation which could not be written, for example on a full phone, is no longer lost with its field: the card shows it
   again, and it is written when there is room.
