@@ -463,7 +463,7 @@ public final class WordCard extends LinearLayout {
         forgetOwn(previous);
         WordDict.Sense sense = new WordDict.Sense("", "", text);
         ownEntries.add(new WordDict.Entry(word, List.of(sense)));
-        if (edit.corrects()) correctedSenses.add(sense);
+        if (edit.corrects() || previous != null) correctedSenses.add(sense);
         updateDelete();
 
         Context app = activity.getApplicationContext();
@@ -485,7 +485,7 @@ public final class WordCard extends LinearLayout {
 
     /** For the host's back button, before it closes the card: leaves the field and returns true if there is something to return to. */
     public boolean onBack() {
-        return isOpen() && typing() && (editsRows || !ownText().isEmpty()) && leaveField();
+        return isOpen() && typing() && (editsRows || edit.written() != null || !ownText().isEmpty()) && leaveField();
     }
 
     private boolean leaveField() {

@@ -8,6 +8,8 @@ final class TranslationEditTest {
     public static void main(String[] args) {
         dictionaryWords();
         outsideDictionary();
+        otherArticles();
+        allSensesOfOwn();
         writesAndCopies();
         System.out.println("TranslationEditTest: OK");
     }
@@ -58,6 +60,32 @@ final class TranslationEditTest {
         eq(null, empty.store("\t"));
         eq(null, empty.written());
         eq(false, empty.corrects());
+    }
+
+    /** The record of an inflected form belongs to its only article, not to every one on the card. */
+    private static void otherArticles() {
+        WordDict.Entry giveUp = WordDict.translated("give up", "quit"), give = WordDict.translated("give", "hand over");
+        WordDict.Entry ownGave = WordDict.translated("gave", "handed over");
+        eq("give up", edit("gave", giveUp, List.of(giveUp, give), List.of(ownGave)).word());
+        eq("give up", edit("gave", giveUp, List.of(giveUp), List.of(ownGave)).word());
+        WordDict.Entry leaf = WordDict.translated("leaf", "foliage"), leave = WordDict.translated("leave", "depart");
+        eq("leaf", edit("leaves", leaf, List.of(leaf, leave), List.of(WordDict.translated("leaves", "foliage too"))).word());
+
+        // An answer of the source shown under the headword of the dictionary is another object
+        WordDict.Entry go = WordDict.translated("go", "move"), answer = WordDict.translated("go", "ride");
+        eq("Go", edit("went", answer, List.of(go), List.of(WordDict.translated("Go", "travel"))).word());
+        eq("time", edit("Time", WordDict.translated("time", "hour"), List.of(WordDict.translated("time", "age")), List.of()).word());
+    }
+
+    /** The edit takes the place of the whole record, so the field has all of it. */
+    private static void allSensesOfOwn() {
+        WordDict.Sense noun = new WordDict.Sense("noun", "", "an animal"), verb = new WordDict.Sense("verb", "", "to carry");
+        WordDict.Sense other = new WordDict.Sense("noun", "", "a grizzly");
+        WordDict.Entry own = new WordDict.Entry("Bear", List.of(noun, verb)), bear = new WordDict.Entry("bear", List.of(other));
+        eq("an animal; to carry", new TranslationEdit("bear", own, List.of(noun), List.of(bear), List.of(own), List.of()).initial());
+        eq("a grizzly; an animal; to carry",
+                new TranslationEdit("bear", own, List.of(other, verb), List.of(bear), List.of(own), List.of()).initial());
+        eq("a grizzly", new TranslationEdit("bear", bear, List.of(other), List.of(bear), List.of(own), List.of()).initial());
     }
 
     private static void writesAndCopies() {
