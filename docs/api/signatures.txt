@@ -343,10 +343,12 @@ resources
     string kit_dict_installed
     string kit_dict_loading
     string kit_dict_loading_file
+    string kit_dict_unread
     string kit_dict_update
     string kit_duplicate
     string kit_file_other
     string kit_file_same
+    string kit_file_trouble
     string kit_font_larger
     string kit_font_sample
     string kit_font_size
@@ -364,6 +366,7 @@ resources
     string kit_no_ankidroid
     string kit_no_chatgpt
     string kit_no_permission
+    string kit_no_space
     string kit_no_translation
     string kit_no_translator
     string kit_not_in_anki

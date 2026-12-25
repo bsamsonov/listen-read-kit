@@ -31,6 +31,9 @@
     <string name="kit_note_type_changed">тип заметки «%1$s» изменён. Верните в AnkiDroid его поля и оба типа карточек или переименуйте его; затем перенесите слова из настроек</string>
     <string name="kit_no_translation">нет перевода</string>
     <string name="kit_not_saved">Не сохранено: %s</string>
+    <string name="kit_no_space">на телефоне нет места</string>
+    <string name="kit_file_trouble">приложение не смогло открыть свой файл</string>
+    <string name="kit_dict_unread">Словарь не открылся: %s</string>
     <string name="kit_no_translator">Google Переводчик не установлен</string>
     <string name="kit_no_chatgpt">ChatGPT недоступен</string>
     <string name="kit_settings_transfer_result">Добавлено %1$d, уже были %2$d, пропущено %3$d</string>

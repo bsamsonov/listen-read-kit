@@ -8,6 +8,10 @@ if grep -RnE --include='*.java' '^[[:space:]]*import[[:space:]]+(static[[:space:
     echo "Error: core and text must not import Android classes." >&2
     exit 1
 fi
+if grep -RnE --include='*.java' 'Log\.[a-z]+\(.*, *(e|ex|error|failure|cause)\)' anki ui; then
+    echo "Error: the message of an exception may hold what the reader reads: log Trace.of(e)." >&2
+    exit 1
+fi
 
 rm -rf build/test && mkdir -p build/test
 javac --release 17 -encoding UTF-8 -d build/test $(find core/src text/src text/cli core/test text/test -name '*.java')

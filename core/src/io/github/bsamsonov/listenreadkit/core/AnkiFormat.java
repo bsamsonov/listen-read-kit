@@ -3,10 +3,17 @@ package io.github.bsamsonov.listenreadkit.core;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Internal
 public final class AnkiFormat {
     public static final String SEPARATOR = "\u001f";
+
+    private static final Pattern REFERENCE = Pattern.compile("&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z]+);");
+    private static final Map<String, String> NAMED = Map.of("lt", "<", "gt", ">", "quot", "\"", "apos", "'", "amp", "&",
+            "nbsp", "\u00a0", "lsquo", "\u2018", "rsquo", "\u2019", "ndash", "\u2013", "mdash", "\u2014");
 
     /** The fields of the note type as the kit creates it, in the form of the provider. */
     public static final String FIELD_NAMES = String.join(SEPARATOR, "Word", "IPA", "Translation", "Example", "Source");
@@ -63,10 +70,25 @@ public final class AnkiFormat {
     public static boolean sameWord(String fields, int index, String word) {
         List<String> values = names(fields);
         if (index >= values.size()) return false;
-        String value = values.get(index).replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'")
-                .replace("&apos;", "'").replace("&#31;", SEPARATOR).replace("&amp;", "&");
-        return WordActions.key(value).equalsIgnoreCase(WordActions.key(word));
+        return WordActions.key(unescape(values.get(index))).equalsIgnoreCase(WordActions.key(word));
+    }
+
+    /** Once: what stands for an ampersand does not begin another reference. The editor of Anki writes more of them than the kit. */
+    private static String unescape(String html) {
+        Matcher found = REFERENCE.matcher(html);
+        StringBuilder text = new StringBuilder();
+        int from = 0;
+        for (; found.find(); from = found.end()) text.append(html, from, found.start()).append(character(found));
+        return text.append(html, from, html.length()).toString();
+    }
+
+    private static String character(Matcher found) {
+        String name = found.group(1), known = NAMED.get(name);
+        if (known != null) return known;
+        if (!name.startsWith("#")) return found.group();
+        boolean hex = name.charAt(1) == 'x' || name.charAt(1) == 'X';
+        int code = Integer.parseInt(name.substring(hex ? 2 : 1), hex ? 16 : 10);
+        return Character.isValidCodePoint(code) ? new String(Character.toChars(code)) : found.group();
     }
 
     private static String escape(String text) {

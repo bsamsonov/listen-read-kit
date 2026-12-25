@@ -11,6 +11,7 @@ import java.util.List;
 
 import io.github.bsamsonov.listenreadkit.core.DictInfo;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.Trace;
 
 /** The language of the translations for a screen of the app outside the settings. */
 public final class TranslationLanguage {
@@ -49,7 +50,7 @@ public final class TranslationLanguage {
             String lang = TargetLang.suggested(phone, files);
             for (DictInfo info : catalog) if (info.lang().equals(lang)) return info.name();
         } catch (IOException e) {
-            Log.e("ListenReadKit", "list of dictionaries", e);
+            Log.e("ListenReadKit", "list of dictionaries: " + Trace.of(e));
         }
         return null;
     }

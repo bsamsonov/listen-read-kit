@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.8.0 (unreleased)
+
+- An own translation which could not be written, for example on a full phone, is no longer lost with its field: the card shows it
+  again, and it is written when there is room.
+- A note whose word was changed in the editor of Anki (`give&nbsp;up`, `don&#8217;t`) is recognized as the same word.
+- What the card says when a file or the dictionary fails is in the language of the app, without the text of the exception, and
+  the log has the exception without its message.
+
 ## 0.7.1 (2026-12-24)
 
 - An answer of `TranslationSource.translate` no longer closes the Own translation field when something is typed there. It may have been

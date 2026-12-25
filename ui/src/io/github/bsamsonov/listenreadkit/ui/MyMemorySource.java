@@ -2,6 +2,7 @@ package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.core.OnlineAnswers;
 import io.github.bsamsonov.listenreadkit.core.OnlineVariants;
+import io.github.bsamsonov.listenreadkit.core.Trace;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 
 import android.app.Activity;
@@ -156,7 +157,7 @@ public final class MyMemorySource implements TranslationSource {
                         ANSWERS.put(word, lang, translations);
                     }
                 } catch (IOException | RuntimeException e) {
-                    Log.e(TAG, "dictionary", e);
+                    Log.e(TAG, "dictionary: " + Trace.of(e));
                 }
                 deliver(translations, doubtful);
             });

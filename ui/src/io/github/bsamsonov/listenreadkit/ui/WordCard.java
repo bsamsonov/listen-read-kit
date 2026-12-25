@@ -5,9 +5,12 @@ import io.github.bsamsonov.listenreadkit.core.Card;
 import io.github.bsamsonov.listenreadkit.core.DownloadsCopy;
 import io.github.bsamsonov.listenreadkit.core.EntryOrder;
 import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
+import io.github.bsamsonov.listenreadkit.core.SaveTrouble;
 import io.github.bsamsonov.listenreadkit.core.SenseGroups;
 import io.github.bsamsonov.listenreadkit.core.SenseHint;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.Trace;
+import io.github.bsamsonov.listenreadkit.core.UnsavedTranslations;
 import io.github.bsamsonov.listenreadkit.core.WordActions;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 import io.github.bsamsonov.listenreadkit.core.WordParts;
@@ -169,6 +172,8 @@ public final class WordCard extends LinearLayout {
     private static Dicts.Opened dict;   // worker only
     /** Apart from the lookups: a slow AnkiDroid must not hold up the dictionary. One thread keeps the order of saves. */
     private static final ExecutorService SAVER = Executors.newSingleThreadExecutor();
+    /** One for all cards of the app: the next screen shows what this one could not write. */
+    private static final UnsavedTranslations UNSAVED = new UnsavedTranslations();
 
     private final Activity activity;
     /** An open card stays as it was made when the theme changes under it: rows built later must match the others. */
@@ -407,10 +412,9 @@ public final class WordCard extends LinearLayout {
         WORKER.execute(() -> {
             try {
                 OwnTranslations own = new OwnTranslations(ownFile(app));
-                WordDict.Entry before = own.find(word, target);
-                boolean replaced = own.put(word, target, text, LocalDate.now());
-                edit.replaced |= replaced;
-                if (before == null || replaced) exportOwn(app);
+                UnsavedTranslations.Stored stored = UNSAVED.put(own, word, target, text, LocalDate.now());
+                edit.replaced |= stored.replaced();
+                if (stored.changed()) exportOwn(app);
             } catch (IOException | RuntimeException e) {
                 ownFailed(app, e);
             }
@@ -561,14 +565,16 @@ public final class WordCard extends LinearLayout {
                 EntryOrder.sort(w, found);
                 if (found.isEmpty() && !w.isName() && !w.isPhrase()) split = WordParts.of(d, w.word());
             } catch (IOException | RuntimeException e) {
-                Log.e(TAG, "dictionary", e);
-                error = String.valueOf(e.getMessage());
+                Log.e(TAG, "dictionary: " + Trace.of(e));
+                error = app.getString(R.string.kit_dict_unread, why(app, e));
             }
             WordDict.Entry own = null;
             try {
-                own = new OwnTranslations(ownFile(app)).find(w.word(), foundLang);
+                OwnTranslations file = new OwnTranslations(ownFile(app));
+                if (UNSAVED.retry(file, LocalDate.now())) exportOwn(app);
+                own = UNSAVED.find(file, w.word(), foundLang);
             } catch (IOException | RuntimeException e) {
-                Log.e(TAG, "own_translations.tsv", e);
+                Log.e(TAG, "own_translations.tsv: " + Trace.of(e));
             }
             Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
             String failed = error, answered = foundLang;
@@ -710,7 +716,7 @@ public final class WordCard extends LinearLayout {
             try {
                 OwnTranslations own = new OwnTranslations(ownFile(app));
                 boolean existed = own.find(w.word(), target) != null;
-                own.remove(w.word(), target);
+                UNSAVED.remove(own, w.word(), target);
                 removed = true;
                 if (existed) exportOwn(app);
             } catch (IOException | RuntimeException e) {
@@ -1037,8 +1043,13 @@ public final class WordCard extends LinearLayout {
     public static File ownFile(Context c) { return new File(c.getExternalFilesDir(null), "own_translations.tsv"); }
 
     private void ownFailed(Context app, Exception e) {
-        Log.e(TAG, "own_translations.tsv", e);
-        main.post(() -> Toast.makeText(app, app.getString(R.string.kit_not_saved, e.getMessage()), Toast.LENGTH_LONG).show());
+        Log.e(TAG, "own_translations.tsv: " + Trace.of(e));
+        main.post(() -> Toast.makeText(app, app.getString(R.string.kit_not_saved, why(app, e)), Toast.LENGTH_LONG).show());
+    }
+
+    /** For the reader: the message of an exception is for programmers. */
+    private static String why(Context c, Exception e) {
+        return c.getString(SaveTrouble.noSpace(e) ? R.string.kit_no_space : R.string.kit_file_trouble);
     }
 
     private void exportOwn(Context app) {
@@ -1047,7 +1058,7 @@ public final class WordCard extends LinearLayout {
             byte[] snapshot = Files.readAllBytes(ownFile(app).toPath());
             SAVER.execute(() -> export(app, config.ownExportName(), true, out -> out.write(snapshot)));
         } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "copy in Downloads", e);
+            Log.e(TAG, "copy in Downloads: " + Trace.of(e));
         }
     }
 
@@ -1057,8 +1068,8 @@ public final class WordCard extends LinearLayout {
         try {
             saved = new WordsTsv(file).add(card, LocalDate.now());
         } catch (IOException e) {
-            Log.e(TAG, "words.tsv", e);
-            return c.getString(R.string.kit_not_saved, e.getMessage());
+            Log.e(TAG, "words.tsv: " + Trace.of(e));
+            return c.getString(R.string.kit_not_saved, why(c, e));
         }
         String copy = export(c, config.exportName(), false, out -> Files.copy(file.toPath(), out));
         if (card.translation.isEmpty()) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation));
@@ -1173,17 +1184,17 @@ public final class WordCard extends LinearLayout {
             try (Cursor row = resolver.query(file, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
                 return row != null && row.moveToFirst() ? row.getString(0) : null;
             } catch (RuntimeException e) {
-                Log.w(TAG, "name of the copy in Downloads", e);
+                Log.w(TAG, "name of the copy in Downloads: " + Trace.of(e));
                 return null;
             }
         }
 
         @Override public void error(String what, Exception e) {
-            Log.e(TAG, what, e);
+            Log.e(TAG, what + ": " + Trace.of(e));
         }
 
         @Override public void warning(String what, Exception e) {
-            Log.w(TAG, what, e);
+            Log.w(TAG, what + ": " + Trace.of(e));
         }
     }
 
@@ -1266,7 +1277,7 @@ public final class WordCard extends LinearLayout {
     /** Unpacks the dictionary ahead of the first tap. */
     public static void prepare(Context app) {
         WORKER.execute(() -> {
-            try { dict(app); } catch (IOException | RuntimeException e) { Log.e(TAG, "dictionary", e); }
+            try { dict(app); } catch (IOException | RuntimeException e) { Log.e(TAG, "dictionary: " + Trace.of(e)); }
         });
     }
 

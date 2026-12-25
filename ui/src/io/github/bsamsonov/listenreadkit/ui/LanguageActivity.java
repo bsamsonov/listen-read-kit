@@ -4,6 +4,7 @@ import io.github.bsamsonov.listenreadkit.core.DictException;
 import io.github.bsamsonov.listenreadkit.core.DictInfo;
 import io.github.bsamsonov.listenreadkit.core.DictStore;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.Trace;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
@@ -59,7 +60,7 @@ public final class LanguageActivity extends ThemedActivity {
         try {
             for (DictInfo info : Dicts.catalog(this)) rows.add(new Row(content, info));
         } catch (IOException e) {
-            Log.e("ListenReadKit", "list of dictionaries", e);
+            Log.e("ListenReadKit", "list of dictionaries: " + Trace.of(e));
         }
         TextView note = new TextView(this);
         note.setTextColor(getColor(R.color.kit_muted));
@@ -178,7 +179,7 @@ public final class LanguageActivity extends ThemedActivity {
             try {
                 Dicts.delete(LanguageActivity.this, lang);
             } catch (IOException e) {
-                Log.e("ListenReadKit", "delete dictionary", e);
+                Log.e("ListenReadKit", "delete dictionary: " + Trace.of(e));
                 Toast.makeText(LanguageActivity.this, R.string.kit_dict_error_delete, Toast.LENGTH_LONG).show();
             }
             LanguageActivity.this.show();

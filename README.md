@@ -190,7 +190,7 @@ Classes marked `@Internal` are public only because another module of the kit use
 
 - `core`: `AnkiFormat`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
   `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `OnlineAnswers`, `OnlineVariants`, `Progress`, `Retry`,
-  `SenseGroups`, `SenseHint`, `TextSize`, `Whitespace`, `WordActions`, `WordParts`, `WordsTsv`.
+  `SaveTrouble`, `SenseGroups`, `SenseHint`, `TextSize`, `Trace`, `UnsavedTranslations`, `Whitespace`, `WordActions`, `WordParts`, `WordsTsv`.
 
 `python3 kit/tools/check_internal.py app/src` finds the uses of these classes in your app.
 

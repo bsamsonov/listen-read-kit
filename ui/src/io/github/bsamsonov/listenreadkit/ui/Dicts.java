@@ -7,6 +7,7 @@ import io.github.bsamsonov.listenreadkit.core.DictStore;
 import io.github.bsamsonov.listenreadkit.core.DictVersion;
 import io.github.bsamsonov.listenreadkit.core.Progress;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
+import io.github.bsamsonov.listenreadkit.core.Trace;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 
 import android.content.Context;
@@ -123,7 +124,7 @@ final class Dicts {
         try {
             return store(c).installed(lang);
         } catch (IOException | RuntimeException e) {
-            Log.e(TAG, "dictionary " + lang, e);
+            Log.e(TAG, "dictionary " + lang + ": " + Trace.of(e));
             return null;
         }
     }
@@ -173,7 +174,7 @@ final class Dicts {
             return;
         }
         if (error != null) {
-            Log.w(TAG, "dictionary " + finished.info.lang(), error);
+            Log.w(TAG, "dictionary " + finished.info.lang() + ": " + Trace.of(error));
             finished.error = error;
         } else {
             download = null;
