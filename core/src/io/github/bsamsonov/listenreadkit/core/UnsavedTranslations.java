@@ -55,6 +55,7 @@ public final class UnsavedTranslations {
     public synchronized boolean restore(OwnTranslations own, String word, String lang, WordDict.Entry before, LocalDate changed)
             throws IOException {
         if (before == null) {
+            kept.removeIf(t -> t.is(word, lang));   // even if the file fails again: the edit would be written later
             boolean written = own.find(word, lang) != null;
             remove(own, word, lang);
             return written;

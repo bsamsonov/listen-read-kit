@@ -90,6 +90,15 @@ final class UnsavedTranslationsTest {
         eq(null, unsaved.find(own, "owl", "ru"));
         eq(false, unsaved.restore(own, "owl", "ru", null, DATE));
 
+        // Neither the edit nor the cancelling reaches the file: the edit must not come back when the file is well again
+        String without = Files.readString(file);
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.put(own, "owl", "ru", "опечатка", DATE));
+        fails(() -> unsaved.restore(own, "owl", "ru", null, DATE));
+        Files.writeString(file, without);
+        eq(false, unsaved.retry(own, DATE));
+        eq(null, unsaved.find(own, "owl", "ru"));
+
         // There was one, and it comes back in its place, in its language only
         unsaved.put(own, "owl", "ru", "сова", DATE);
         unsaved.put(own, "owl", "de", "Eule", DATE);
