@@ -48,6 +48,22 @@ public final class UnsavedTranslations {
         return new Stored(replaced || !known, replaced);
     }
 
+    /**
+     * Takes back an edit which has been written: {@code before} is the record it replaced, null if there was none. Returns whether
+     * the file has changed.
+     */
+    public synchronized boolean restore(OwnTranslations own, String word, String lang, WordDict.Entry before, LocalDate changed)
+            throws IOException {
+        if (before == null) {
+            boolean written = own.find(word, lang) != null;
+            remove(own, word, lang);
+            return written;
+        }
+        List<String> texts = new ArrayList<>();
+        for (WordDict.Sense sense : before.senses) texts.add(sense.translations);
+        return put(own, word, lang, String.join("; ", texts), changed).changed();
+    }
+
     /** Writes what is kept, if that is possible now. Returns whether the file has changed. */
     public synchronized boolean retry(OwnTranslations own, LocalDate changed) {
         boolean any = false;

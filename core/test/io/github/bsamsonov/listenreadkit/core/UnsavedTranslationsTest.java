@@ -72,12 +72,50 @@ final class UnsavedTranslationsTest {
             Files.writeString(file, saved);
             eq(true, unsaved.retry(own, DATE));
             eq("медведь", text(own.find("bear", "ru")));
+
+            cancelledEdit(own, unsaved, file);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(folder);
             Files.delete(dir);
         }
         System.out.println("UnsavedTranslationsTest: OK");
+    }
+
+    /** The edit is written when the app is left; back in it, the reader cancels. */
+    private static void cancelledEdit(OwnTranslations own, UnsavedTranslations unsaved, Path file) throws IOException {
+        // There was no own translation
+        unsaved.put(own, "owl", "ru", "опечатка", DATE);
+        eq(true, unsaved.restore(own, "owl", "ru", null, DATE));
+        eq(null, unsaved.find(own, "owl", "ru"));
+        eq(false, unsaved.restore(own, "owl", "ru", null, DATE));
+
+        // There was one, and it comes back in its place, in its language only
+        unsaved.put(own, "owl", "ru", "сова", DATE);
+        unsaved.put(own, "owl", "de", "Eule", DATE);
+        String before = Files.readString(file);
+        WordDict.Entry old = unsaved.find(own, "owl", "ru");
+        unsaved.put(own, "owl", "ru", "опечатка", DATE);
+        eq(true, unsaved.restore(own, "owl", "ru", old, DATE));
+        eq(before, Files.readString(file));
+
+        // The edit has not reached the file: it must not get there later either
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.put(own, "owl", "ru", "опечатка", DATE));
+        Files.writeString(file, before);
+        eq(false, unsaved.restore(own, "owl", "ru", old, DATE));
+        eq(false, unsaved.retry(own, DATE));
+        eq(before, Files.readString(file));
+
+        // The old one cannot be written now: it is kept as what the reader typed last
+        unsaved.put(own, "owl", "ru", "опечатка", DATE);
+        String edited = Files.readString(file);
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.restore(own, "owl", "ru", old, DATE));
+        Files.writeString(file, edited);
+        eq("сова", text(unsaved.find(own, "owl", "ru")));
+        eq(true, unsaved.retry(own, DATE));
+        eq(before, Files.readString(file));
     }
 
     private static String text(WordDict.Entry entry) { return entry.senses.get(0).translations; }

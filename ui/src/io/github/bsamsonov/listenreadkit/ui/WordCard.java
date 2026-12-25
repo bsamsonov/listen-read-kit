@@ -194,6 +194,8 @@ public final class WordCard extends LinearLayout {
     public final LinearLayout buttons;
     private final TextView title;
     private final ImageButton pencil;
+    /** In the place of the pencil while the translation is edited. */
+    private final Button cancelEdit;
     private final LinearLayout senses;
     private final ScrollView scroll;
     private final Button add;
@@ -235,6 +237,9 @@ public final class WordCard extends LinearLayout {
     private int topOwnCount;
     private AlertDialog deleteDialog;
     private TranslationEdit edit;
+    /** The own translation the edit may replace, null if there is none. */
+    private WordDict.Entry ownBeforeEdit;
+    private boolean correctedBeforeEdit;
     private boolean editsRows, saveBeforeEdit;
     private int scrollBeforeEdit;
     private TranslationSource.Result pendingSupplement;
@@ -278,6 +283,13 @@ public final class WordCard extends LinearLayout {
         LayoutParams icon = new LayoutParams(dp(48), dp(48));
         icon.gravity = Gravity.TOP;
         heading.addView(pencil, icon);
+        cancelEdit = ownButton(R.string.kit_dict_cancel, this::cancelEdit);
+        cancelEdit.setPadding(dp(20), 0, dp(20), 0);
+        cancelEdit.setVisibility(GONE);
+        LayoutParams cancel = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cancel.gravity = Gravity.TOP;
+        cancel.setMargins(dp(8), 0, dp(12), 0);
+        heading.addView(cancelEdit, cancel);
         addView(heading);
 
         own = ownField();
@@ -375,7 +387,10 @@ public final class WordCard extends LinearLayout {
         field.setHorizontallyScrolling(false);
         field.setMaxLines(3);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        field.setOnFocusChangeListener((v, focused) -> requestLayout());
+        field.setOnFocusChangeListener((v, focused) -> {
+            updateCancel();
+            requestLayout();
+        });
         field.setOnEditorActionListener((v, action, event) -> {
             leaveField();
             return true;
@@ -405,6 +420,8 @@ public final class WordCard extends LinearLayout {
         TranslationEdit opened = new TranslationEdit(words.word(), chosen.isEmpty() ? null : entry,
                 chosen, dictionaryEntries, ownEntries, parts);
         edit = opened;
+        ownBeforeEdit = CardTranslations.find(opened.word(), ownEntries);
+        correctedBeforeEdit = ownBeforeEdit != null && correctedSenses.containsAll(ownBeforeEdit.senses);
         GradientDrawable background = Ui.filled(activity, focus ? colors.selected : 0, 10);
         if (!focus) background.setStroke(dp(1), colors.accent, dp(4), dp(3));
         own.setBackground(background);
@@ -428,7 +445,14 @@ public final class WordCard extends LinearLayout {
     private void ownChanged() {
         if (!typing()) return;
         clearOwn.setVisibility(own.length() == 0 ? GONE : VISIBLE);
+        updateCancel();
         updateSave();
+    }
+
+    /** Next to an empty field which nobody has touched there is nothing to cancel. */
+    private void updateCancel() {
+        boolean visible = typing() && (editsRows || own.hasFocus() || own.length() != 0 || edit.written() != null);
+        cancelEdit.setVisibility(visible ? VISIBLE : GONE);
     }
 
     private void updateDelete() {
@@ -488,6 +512,37 @@ public final class WordCard extends LinearLayout {
         return isOpen() && typing() && (editsRows || edit.written() != null || !ownText().isEmpty()) && leaveField();
     }
 
+    /** The card becomes what it was before the edit; Done, Back and the other ways out keep what was typed. */
+    private void cancelEdit() {
+        if (!typing()) return;
+        boolean rowsEdited = editsRows;
+        if (edit.written() != null) takeBackWritten();
+        closeField();
+        if (rowsEdited) {
+            int y = scrollBeforeEdit;
+            afterLayout(() -> scroll.scrollTo(0, y));
+        } else openOwnTranslation(false);
+    }
+
+    /** The app has been left during the edit, and the text is already in the file. */
+    private void takeBackWritten() {
+        String word = edit.word(), target = lang;
+        WordDict.Entry before = ownBeforeEdit;
+        forgetOwn(CardTranslations.find(word, ownEntries));
+        if (before != null) {
+            ownEntries.add(before);
+            if (correctedBeforeEdit) correctedSenses.addAll(before.senses);
+        }
+        Context app = activity.getApplicationContext();
+        WORKER.execute(() -> {
+            try {
+                if (UNSAVED.restore(new OwnTranslations(ownFile(app)), word, target, before, LocalDate.now())) exportOwn(app);
+            } catch (IOException | RuntimeException e) {
+                ownFailed(app, e);
+            }
+        });
+    }
+
     private boolean leaveField() {
         if (!typing()) return false;
         storeOwnTranslation();
@@ -542,6 +597,7 @@ public final class WordCard extends LinearLayout {
         senses.setVisibility(VISIBLE);
         translationBar.setVisibility(VISIBLE);
         updatePencil();
+        updateCancel();
         add.setEnabled(saveBeforeEdit);
         updateSave();
     }
