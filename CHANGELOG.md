@@ -2,11 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## Unreleased
+## 0.9.0 (2026-12-25)
 
 - While a translation is edited, the word card has only Cancel and Done below, in place of the save, close and translate buttons.
   Cancel brings the card and the reader's dictionary back to what they were before the edit, even if the app was left during it.
   Done and Back keep what was typed. The word is saved from the card, after the edit.
+- `WordCard.onBack()` leaves an empty field the reader has tapped and returns `true`; before, the host closed the card.
 
 ## 0.8.0 (2026-12-25)
 
