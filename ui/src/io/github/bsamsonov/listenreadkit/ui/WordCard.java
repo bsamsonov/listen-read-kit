@@ -275,6 +275,7 @@ public final class WordCard extends LinearLayout {
 
         LinearLayout heading = new LinearLayout(activity);
         heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setMinimumHeight(dp(48));   // the title stays in its place without the pencil
         title = text(20);
         heading.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         pencil = Ui.iconButton(activity, R.drawable.kit_ic_edit, R.string.kit_own_edit, colors, colors.accent);
