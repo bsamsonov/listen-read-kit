@@ -40,7 +40,7 @@ colors it has; create a new card to show the new theme.
 | `open(Words w, String source)` | Shows the card for `w`, replacing the current one. `source` is saved with the word; pass an empty string if there is none |
 | `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
 | `isOpen()` | Whether the card is visible |
-| `onBack()` | Leaves the translation field and returns `true` if there is something to return to. An empty field on a card with no translation returns `false` |
+| `onBack()` | Leaves the translation field and returns `true` if there is something to return to. An empty field nobody has tapped returns `false` |
 | `setLowRoom(boolean)` | Tells the card that little height is left. `true` means: give the card the room of everything above it. See [The keyboard](#the-keyboard) |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |

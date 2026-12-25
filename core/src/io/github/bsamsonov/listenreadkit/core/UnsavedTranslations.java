@@ -29,17 +29,19 @@ public final class UnsavedTranslations {
     /** One edit of a translation, which may be written several times and then cancelled. */
     public static final class Edit {
         private String word, lang;
-        /** What was kept for the word when the edit was first written. */
+        /** The text that was kept for the word when the edit was first written. */
         private Kept keptBefore;
         /** What was in the file; unknown until the file could be read, and then the edit is not in it. */
         private String recordBefore;
         private boolean read;
 
         private void begin(String word, String lang, Kept kept) {
-            if (this.word != null) return;
             this.word = word;
             this.lang = lang;
-            keptBefore = kept;
+            // Rows which are to be in the file again are what the reader has, whatever is there now
+            read = kept != null && kept.restores;
+            recordBefore = read ? kept.record : null;
+            keptBefore = read ? null : kept;
         }
 
         private void read(OwnTranslations own) throws IOException {
@@ -64,7 +66,8 @@ public final class UnsavedTranslations {
     /** With the {@code edit} the translation belongs to, for {@link #cancel}. */
     public synchronized Stored put(OwnTranslations own, String word, String lang, String translation, LocalDate changed, Edit edit)
             throws IOException {
-        edit.begin(word, lang, kept(word, lang));
+        // Also when another card has changed the word since: cancelling goes back to that change
+        if (!last.contains(edit)) edit.begin(word, lang, kept(word, lang));
         Kept typed = new Kept(word, lang, WordActions.ownTranslation(translation), edit, false, null);
         try {
             Stored stored = store(own, typed, changed);
@@ -114,7 +117,10 @@ public final class UnsavedTranslations {
             if (before == null) before = new Kept(edit.word, edit.lang, null, null, true, edit.recordBefore);
             throw e;
         } finally {
-            if (before != null) kept.add(before);
+            if (before != null) {
+                kept.add(before);
+                if (before.edit != null) last.add(before.edit);   // its card may be open still
+            }
         }
     }
 

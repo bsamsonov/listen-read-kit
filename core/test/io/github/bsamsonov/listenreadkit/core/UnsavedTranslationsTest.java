@@ -196,6 +196,41 @@ final class UnsavedTranslationsTest {
             eq(false, unsaved.retry(own, DATE));
             eq(other, text(own.find("owl", "ru")));
         }
+
+        // The other card was in between: the cancelling goes back to its text
+        Files.writeString(file, before);
+        UnsavedTranslations.Edit resumed = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", "черновик", DATE, resumed);
+        unsaved.put(own, "owl", "ru", "филин", DATE);
+        unsaved.put(own, "owl", "ru", typed, DATE, resumed);
+        eq(true, unsaved.cancel(own, resumed));
+        eq("филин", text(own.find("owl", "ru")));
+
+        // An edit over a cancelled one which is still in the file: cancelling both gives the old rows at once
+        Files.writeString(file, before);
+        UnsavedTranslations.Edit first = new UnsavedTranslations.Edit(), second = new UnsavedTranslations.Edit();
+        unsaved.put(own, "owl", "ru", "черновик", DATE, first);
+        edited = Files.readString(file);
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.cancel(own, first));
+        Files.writeString(file, edited);
+        unsaved.put(own, "owl", "ru", typed, DATE, second);
+        eq(true, unsaved.cancel(own, second));
+        eq(before, Files.readString(file));
+        eq(false, unsaved.retry(own, DATE));
+
+        // The text that waits again after a cancelling can be cancelled in its own card, also when it has been written
+        UnsavedTranslations.Edit waiting = new UnsavedTranslations.Edit(), above = new UnsavedTranslations.Edit();
+        Files.writeString(file, "another format");
+        fails(() -> unsaved.put(own, "owl", "ru", "черновик", DATE, waiting));
+        fails(() -> unsaved.put(own, "owl", "ru", typed, DATE, above));
+        eq(false, unsaved.cancel(own, above));
+        Files.writeString(file, before);
+        eq(true, unsaved.retry(own, DATE));
+        eq("черновик", text(own.find("owl", "ru")));
+        eq(true, unsaved.cancel(own, waiting));
+        eq(before, Files.readString(file));
+
         UnsavedTranslations.Edit deleted = new UnsavedTranslations.Edit();
         unsaved.put(own, "owl", "ru", typed, DATE, deleted);
         unsaved.remove(own, "owl", "ru");
