@@ -213,9 +213,8 @@ private static String message(AnkiResult result) {
 
 ### Send the saved words to AnkiDroid
 
-The settings screen of `ui` has a button for it, see [SettingsActivity](ui.md#settingsactivity). The classes behind it are
-internal. For a transfer of your own read `words.tsv`, whose format is in
-[Data the kit keeps](../../README.md#data-the-kit-keeps), and call `add` for each row on a background thread.
+The settings screen of `ui` has a button for it, see [SettingsActivity](ui.md#settingsactivity). For a button of your own call
+[`WordTransfer.toAnki`](core.md#wordtransfer) on a background thread with `WordCard.wordsFile(context)` and a function which adds a card.
 
 ## Internal classes
 

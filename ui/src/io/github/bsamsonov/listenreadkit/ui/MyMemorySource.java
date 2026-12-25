@@ -41,7 +41,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 public final class MyMemorySource implements TranslationSource {
     private static final String TAG = "ListenReadKit";
-    private static final String PREF = "mymemory";
+    /** The key of the switch in the preferences {@link WordCard#PREFS}: a boolean, on if absent. */
+    public static final String SETTING = "mymemory";
     private static final String ADDRESS = "https://api.mymemory.translated.net/get";
     /** For the whole answer: the reader waits for it with the card open. */
     private static final int LIMIT_MS = 5000;
@@ -58,9 +59,9 @@ public final class MyMemorySource implements TranslationSource {
     public MyMemorySource(Activity activity) { app = activity.getApplicationContext(); }
 
     @Override public Lookup lookup(Request request, Consumer<Result> done) {
-        if (request.kind() == Kind.SENTENCE || !isOn(app.getSharedPreferences(WordCard.PREFS, Context.MODE_PRIVATE))) return null;
+        if (!isOn(app.getSharedPreferences(WordCard.PREFS, Context.MODE_PRIVATE))) return null;
         boolean phrase = request.kind() == Kind.PHRASE;
-        String word = phrase ? OnlineAnswers.phrase(request.text()) : OnlineAnswers.question(request.text(), request.sentence());
+        String word = request.onlineText();
         if (word == null) return null;
         List<String> kept = ANSWERS.get(word, request.lang());
         if (kept != null) {
@@ -213,7 +214,7 @@ public final class MyMemorySource implements TranslationSource {
         }
     }
 
-    private static boolean isOn(SharedPreferences settings) { return settings.getBoolean(PREF, true); }
+    private static boolean isOn(SharedPreferences settings) { return settings.getBoolean(SETTING, true); }
 
     /** The switch for the Translation section: return it from {@link SettingsActivity#translationSettings()}. */
     public static TranslationSettings settings() {
@@ -227,7 +228,7 @@ public final class MyMemorySource implements TranslationSource {
                 value.setTextSize(16);
                 value.setTextColor(activity.getColor(R.color.kit_muted));
                 return rows.create(R.string.kit_mymemory_title, value, () -> {
-                    prefs.edit().putBoolean(PREF, !isOn(prefs)).apply();
+                    prefs.edit().putBoolean(SETTING, !isOn(prefs)).apply();
                     show();
                 });
             }

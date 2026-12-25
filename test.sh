@@ -75,6 +75,7 @@ for f in $(grep -rl 'void main(' docs/api/examples | sort); do
         || { cat build/android/docs.log; echo "Error: $f" >&2; exit 1; }
 done
 python3 -B tools/check_internal.py example docs/api/examples
+python3 -B tools/check_app.py example
 python3 -B tools/check_docs.py "$PLATFORM"
 printf 'word\n' > build/android/assets/dict.tsv   # its build needs the network; here only the script is tried
 ASSETS="$PWD/build/android/assets" OUT="$PWD/build/android/example-apk" bash example/build.sh > build/android/example.log 2>&1 \

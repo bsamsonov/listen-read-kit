@@ -1,5 +1,6 @@
 package io.github.bsamsonov.listenreadkit.ui;
 
+import io.github.bsamsonov.listenreadkit.core.OnlineAnswers;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 
 import java.util.function.Consumer;
@@ -12,7 +13,19 @@ public interface TranslationSource {
     enum Kind { WORD, PHRASE, SENTENCE }
 
     /** The requested text, its full containing sentence and the dictionary's target language code. */
-    record Request(String text, String sentence, String lang, Kind kind) {}
+    record Request(String text, String sentence, String lang, Kind kind) {
+        /**
+         * What may be sent to an online service without a tap of the reader: a word in small letters or a phrase, without the
+         * sentence. Null if nothing should be sent: a name inside a sentence, a number, a text which is too long, a sentence.
+         */
+        public String onlineText() {
+            return switch (kind) {
+                case WORD -> OnlineAnswers.question(text, sentence);
+                case PHRASE -> OnlineAnswers.phrase(text);
+                case SENTENCE -> null;
+            };
+        }
+    }
 
     /**
      * An entry with its senses in display order and a localized attribution (null to omit the label). {@code doubtful}: nobody

@@ -6,6 +6,7 @@
 3. A link inside the repository leads to a file and to a heading of it.
 4. Every member in docs/api/signatures.txt is named in the file of its module.
 5. README names the classes marked @Internal, no more and no less.
+6. CHANGELOG.md says of each version since 0.8.0 what an app has to do when it moves to it, if only "Nothing".
 """
 
 import re
@@ -95,6 +96,18 @@ def lost_members(text, signatures):
                    for t, n in re.findall(r'\b([A-Z]\w+)\.(\w+)', code) if t in has and n not in has[t] | {'class', 'java'}})
 
 
+def silent_versions(changelog):
+    """The versions which do not say what an app has to do. Those before 0.8.0 have no such section."""
+    found = []
+    for section in re.split(r'^## ', changelog, flags=re.M)[1:]:
+        number = re.match(r'(\d+)\.(\d+)\.(\d+)\b', section)
+        if number and tuple(map(int, number.groups())) < (0, 8, 0):
+            continue
+        if not re.search(r'^### What an app has to do\n+- \S', section, re.M):
+            found.append(section.split('\n')[0])
+    return found
+
+
 def main():
     problems = []
     signatures = (ROOT / 'docs/api/signatures.txt').read_text(encoding='utf-8')
@@ -118,6 +131,8 @@ def main():
         problems += [f'{name}: broken link: {link}' for link in broken_links(file, text)]
     words = {m: set(re.findall(r'\w+', (ROOT / f'docs/api/{m}.md').read_text(encoding='utf-8'))) for m in check_internal.MODULES}
     problems += [f'docs/api/{p} is not described' for p in undescribed(signatures, words.get)]
+    problems += [f'CHANGELOG.md: "What an app has to do" is missing: {v}'
+                 for v in silent_versions((ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'))]
     readme = (ROOT / 'README.md').read_text(encoding='utf-8')
     section = readme.partition('\n## Public API and versions\n')[2].partition('\n## ')[0]
     listed = set(re.findall(r'`(\w+)`', section.partition('- `core`:')[2].partition('\n\n')[0]))

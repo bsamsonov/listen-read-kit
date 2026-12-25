@@ -46,6 +46,14 @@ public final class WordActions {
         return ownTranslation.isEmpty();
     }
 
+    /**
+     * Whether the card tells what has become of a word sent to Anki. {@code changed}: its translation has been changed since, so
+     * "Added" would be read as said of the new one. A refusal is told all the same.
+     */
+    public static boolean tells(AnkiResult result, boolean changed) {
+        return !changed || result != AnkiResult.ADDED && result != AnkiResult.DUPLICATE;
+    }
+
     /** {@code stopped}: AnkiDroid refused a word (gone, no access, provider error), so the rest was not tried. */
     public record Counts(int added, int duplicates, int skipped, boolean stopped) {}
 

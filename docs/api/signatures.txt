@@ -88,6 +88,11 @@ public static final class io.github.bsamsonov.listenreadkit.core.WordDict.Sense
     public final String translations
     public Sense(String, String, String)
 
+public final class io.github.bsamsonov.listenreadkit.core.WordTransfer
+    public static io.github.bsamsonov.listenreadkit.core.WordTransfer.Counts toAnki(java.io.File, java.util.function.Function<io.github.bsamsonov.listenreadkit.core.Card, io.github.bsamsonov.listenreadkit.core.AnkiResult>) throws java.io.IOException
+
+public record io.github.bsamsonov.listenreadkit.core.WordTransfer.Counts(int added, int duplicates, int skipped, boolean stopped)
+
 public final class io.github.bsamsonov.listenreadkit.core.Words
     public static final java.util.regex.Pattern ABBREVIATION
     public final int end
@@ -104,6 +109,7 @@ public final class io.github.bsamsonov.listenreadkit.core.Words
     public static io.github.bsamsonov.listenreadkit.core.Words next(String, int)
     public static io.github.bsamsonov.listenreadkit.core.Words range(String, int, int)
     public int[] sentence()
+    public static String strip(String)
     public String word()
 
 public final class io.github.bsamsonov.listenreadkit.text.Block
@@ -179,6 +185,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.LanguageActivity extends
     public LanguageActivity()
 
 public final class io.github.bsamsonov.listenreadkit.ui.MyMemorySource implements io.github.bsamsonov.listenreadkit.ui.TranslationSource
+    public static final String SETTING = "mymemory"
     public MyMemorySource(android.app.Activity)
     public io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup lookup(io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request, java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result>)
     public static io.github.bsamsonov.listenreadkit.ui.TranslationSettings settings()
@@ -243,6 +250,7 @@ public enum io.github.bsamsonov.listenreadkit.ui.TranslationSource.Kind
 public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Lookup(Runnable cancel, CharSequence loadingMessage)
 
 public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Request(String text, String sentence, String lang, io.github.bsamsonov.listenreadkit.ui.TranslationSource.Kind kind)
+    public String onlineText()
 
 public record io.github.bsamsonov.listenreadkit.ui.TranslationSource.Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry entry, CharSequence attribution, boolean doubtful)
     public Result(io.github.bsamsonov.listenreadkit.core.WordDict.Entry, CharSequence)

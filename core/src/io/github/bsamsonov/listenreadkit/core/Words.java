@@ -122,6 +122,12 @@ public final class Words {
         return null;
     }
 
+    /**
+     * The text without white space around it, as the kit compares names and words. {@code String.strip} does the same, but
+     * Android has it since version 13 only.
+     */
+    public static String strip(String text) { return Whitespace.strip(text); }
+
     public static boolean isEnglish(String language) { return language.regionMatches(true, 0, "en", 0, 2); }
 
     public static boolean canTranslate(String language, String word) {

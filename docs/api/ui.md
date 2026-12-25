@@ -168,7 +168,7 @@ See [Translation extension](../../README.md#translation-extension) for the overv
 
 | Type | Components |
 |---|---|
-| `Request` | `text()` the word, phrase or sentence; `sentence()` the whole sentence; `lang()` the code of the translation language, such as `ru` or `de`; `kind()` |
+| `Request` | `text()` the word, phrase or sentence; `sentence()` the whole sentence; `lang()` the code of the translation language, such as `ru` or `de`; `kind()`. `onlineText()` is what may be sent to an online service from `lookup`: the word in small letters or the phrase, without the sentence; `null` for a name, a number, a sentence and a text which is too long |
 | `Kind` | `WORD`, `PHRASE`, `SENTENCE` |
 | `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none; `doubtful()` for translations nobody has checked: the card chooses none, and the word can be saved without them |
 | `Lookup` | `cancel()` an action, not `null`; `loadingMessage()` shown in the card, may be `null` |
@@ -362,6 +362,7 @@ over the network, without a key.
 | Member | Behavior |
 |---|---|
 | `MyMemorySource(Activity)` | One per card, for the constructor of `WordCard` |
+| `SETTING` | The key of this switch in the preferences `WordCard.PREFS`: a boolean, `true` if absent. For a settings row of your own |
 | `settings()` | Static. A row with a switch, for `translationSettings()` of the settings screen. The source is on until the reader turns it off |
 | `lookup(Request, Consumer<Result>)` | Answers for `WORD` and `PHRASE`, within 5 seconds. Returns `null` when turned off, for a single name or a number, and for an hour after the service has refused |
 | `translate(...)` | Always `false`: the translation buttons open the external translator |

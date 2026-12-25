@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.9.0
+git -C kit checkout v0.10.0
 git add .gitmodules kit
 ```
 
@@ -30,11 +30,11 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.9.0   # the version you need
+git -C kit checkout v0.10.0   # the version you need
 git add kit
 ```
 
-Read the [changelog](CHANGELOG.md) of the versions in between, build and test the application, then commit.
+Do what the [changelog](CHANGELOG.md) of each version in between says under "What an app has to do", build and test the application, then commit.
 
 Clone the application with `git clone --recursive`.
 The dictionary and the build output inside `kit/` are ignored by the kit's own `.gitignore`.
@@ -117,7 +117,7 @@ activity and a settings activity. `bash test.sh` builds it with [`example/build.
 | Put the card into the layout, and `card.buttons` (height `WRAP_CONTENT`) at the bottom of the screen | No save, close or translate buttons |
 | Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed, closed or destroyed, lookups are not cancelled |
 | Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not saved after the answer to the AnkiDroid question |
-| Close an open card on Back | Back leaves the screen |
+| On Back call `card.onBack()` and close an open card only when it returns `false` | Back leaves the screen, or closes the card while the reader edits a translation |
 | Set `android:windowSoftInputMode="adjustResize"` and call `setLowRoom` from the layout, see [The keyboard](docs/api/ui.md#the-keyboard) | While a translation is typed, little of the card is seen on a small screen |
 | Use a platform theme such as `@android:style/Theme.DeviceDefault.DayNight` | Dialogs and text fields do not match the day or night colors of the kit |
 | Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
@@ -193,7 +193,9 @@ Classes marked `@Internal` are public only because another module of the kit use
   `SaveTrouble`, `SenseGroups`, `SenseHint`, `TextSize`, `Trace`, `TranslationEdit`, `UnsavedTranslations`, `Whitespace`,
   `WordActions`, `WordParts`, `WordsTsv`.
 
-`python3 kit/tools/check_internal.py app/src` finds the uses of these classes in your app.
+`python3 kit/tools/check_app.py app/src` fails if your app uses one of these classes, or does not forward to the word card what
+[the card has to know of](#connecting-the-word-card). Run it in the tests of the app, with all its source folders: the compiler
+sees neither.
 
 | | Patch version, 0.3.1 | Minor version before 1.0, 0.4.0 |
 |---|---|---|

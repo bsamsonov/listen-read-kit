@@ -15,6 +15,7 @@ Add `core/src` to the source paths of the build, see [Using the kit](../../READM
 | `BookList`, `BookList.Sort` | Search and sort orders of a list of books |
 | `Card` | One vocabulary card |
 | `AnkiResult` | What happened when a card was sent to AnkiDroid |
+| `WordTransfer` | Sends the saved words to AnkiDroid |
 | `TargetLang` | Names of decks, note types and preference keys for a translation language |
 | `SettingsSections` | The sections shown by the settings screen |
 
@@ -116,6 +117,7 @@ Words moved = word.in(newer);                           // null if the word is g
 | Member | Meaning |
 |---|---|
 | `isEnglish(language)` | The language tag starts with `en`, in any case. `language` must not be `null`. |
+| `strip(text)` | `text` without white space around it, as `String.strip` of Java 11, which Android has since version 13 only. `text` must not be `null` |
 | `canTranslate(language, word)` | For a non-empty tag, `isEnglish(language)`. For an empty tag, `true` if `word` has a Latin letter. |
 | `ABBREVIATION` | A `Pattern` for a text that ends with one of the abbreviations above and its dot |
 
@@ -274,6 +276,18 @@ static String report(AnkiResult result) {
     };
 }
 ```
+
+## `WordTransfer`
+
+`WordTransfer.toAnki(File words, Function<Card, AnkiResult> add)` reads `words.tsv` and calls `add` for each word with a translation.
+It blocks, so call it on a background thread; `add` usually calls `AnkiDroid.add`. A missing file has no words, a failure to read
+it throws `IOException`. It returns `Counts`:
+
+| Component | Meaning |
+|---|---|
+| `added()`, `duplicates()` | Answers `ADDED` and `DUPLICATE` |
+| `skipped()` | Words without a translation and lines which cannot be read |
+| `stopped()` | `true` if `add` gave any other answer: the rest was not tried, since it would fail the same way |
 
 ## `TargetLang`
 

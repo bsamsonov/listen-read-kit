@@ -1,6 +1,7 @@
 package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
+import io.github.bsamsonov.listenreadkit.core.AnkiResult;
 import io.github.bsamsonov.listenreadkit.core.Card;
 import io.github.bsamsonov.listenreadkit.core.CardTranslations;
 import io.github.bsamsonov.listenreadkit.core.DownloadsCopy;
@@ -223,6 +224,7 @@ public final class WordCard extends LinearLayout {
     private boolean ankiAvailable, fileOnly;
     /** The word has been saved; a late translation must not replace the card. */
     private boolean saved;
+    private int saving;
     /** A selected phrase without a translation cannot be saved. */
     private boolean unknownPhrase;
     private boolean dictionaryPending;
@@ -1224,13 +1226,18 @@ public final class WordCard extends LinearLayout {
         boolean available = ankiAvailable;
         cancelLookup();
         saved = true;
+        int turn = ++saving;
         add.setEnabled(false);
         message(activity.getString(R.string.kit_adding));
         if (typing()) saveBeforeEdit = false;   // the empty field stays open after a file-only save
         boolean corrected = chosen.size() == 1 && correctedSenses.contains(chosen.get(0));
         SAVER.execute(() -> {
-            String result = save(app, card, deck, available, corrected);
-            main.post(() -> { if (words == w && cardId == mine) message(result); });
+            Told told = save(app, card, deck, available, corrected);
+            main.post(() -> {
+                // The next saving of the same card tells for itself.
+                if (words != w || cardId != mine || saving != turn) return;
+                if (told.anki() == null || WordActions.tells(told.anki(), !saved)) message(told.text());
+            });
         });
     }
 
@@ -1258,29 +1265,31 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    private String save(Context c, Card card, String deck, boolean ankiAvailable, boolean corrected) {
+    /** What to tell the reader; {@code anki} is null if AnkiDroid was not asked. */
+    private record Told(String text, AnkiResult anki) {}
+
+    private Told save(Context c, Card card, String deck, boolean ankiAvailable, boolean corrected) {
         File file = wordsFile(c);
         WordsTsv.Saved saved;
         try {
             saved = new WordsTsv(file).add(card, LocalDate.now());
         } catch (IOException e) {
             Log.e(TAG, "words.tsv: " + Trace.of(e));
-            return c.getString(R.string.kit_not_saved, why(c, e));
+            return new Told(c.getString(R.string.kit_not_saved, why(c, e)), null);
         }
         String copy = export(c, config.exportName(), false, out -> Files.copy(file.toPath(), out));
-        if (card.translation.isEmpty()) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation));
-        if (!ankiAvailable) return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
+        if (card.translation.isEmpty()) return new Told(onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation)), null);
+        if (!ankiAvailable) return new Told(onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid)), null);
         String model = config.modelName(card.lang);
-        switch (new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card)) {
-            case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
-            case DUPLICATE:
-                return withOther(c, saved, c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate));
-            case NO_ANKIDROID: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
-            case NO_PERMISSION: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
-            case NOTE_TYPE_CHANGED:
-                return onlyFile(c, saved, copy, c.getString(R.string.kit_note_type_changed, model));
-            default: return onlyFile(c, saved, copy, c.getString(R.string.kit_anki_failed));
-        }
+        AnkiResult result = new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card);
+        return new Told(switch (result) {
+            case ADDED -> withOther(c, saved, c.getString(R.string.kit_added, deck));
+            case DUPLICATE -> withOther(c, saved, c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate));
+            case NO_ANKIDROID -> onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
+            case NO_PERMISSION -> onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
+            case NOTE_TYPE_CHANGED -> onlyFile(c, saved, copy, c.getString(R.string.kit_note_type_changed, model));
+            case FAILED -> onlyFile(c, saved, copy, c.getString(R.string.kit_anki_failed));
+        }, result);
     }
 
     /** The file keeps the first translation of a word: the owner must know that this one is not there. */

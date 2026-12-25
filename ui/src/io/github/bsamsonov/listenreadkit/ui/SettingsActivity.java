@@ -5,7 +5,7 @@ import io.github.bsamsonov.listenreadkit.core.DictInfo;
 import io.github.bsamsonov.listenreadkit.core.SettingsSections;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.TextSize;
-import io.github.bsamsonov.listenreadkit.core.WordActions;
+import io.github.bsamsonov.listenreadkit.core.WordTransfer;
 import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 
 import android.app.AlertDialog;
@@ -37,7 +37,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 public abstract class SettingsActivity extends ThemedActivity {
     private static final ExecutorService ANKI_WORKER = Executors.newSingleThreadExecutor();
 
-    private record Transfer(CompletableFuture<WordActions.Counts> result) {}
+    private record Transfer(CompletableFuture<WordTransfer.Counts> result) {}
 
     private SharedPreferences settings;
     private TextView deckValue, wordCount, ankiStatus, transferStatus;
@@ -335,8 +335,7 @@ public abstract class SettingsActivity extends ThemedActivity {
         WordCard.Config config = wordCardConfig();
         watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
             try {
-                WordsTsv.Rows rows = new WordsTsv(WordCard.wordsFile(app)).read();
-                return WordActions.transfer(rows, card -> {
+                return WordTransfer.toAnki(WordCard.wordsFile(app), card -> {
                     String deck = TargetLang.deck(saved, config.defaultDeck(), card.lang);
                     return new AnkiDroid(app, deck, config.modelName(card.lang),
                             config.tags(), card.lang).add(card);

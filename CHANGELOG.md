@@ -2,12 +2,32 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.10.0 (2026-12-25)
+
+- `tools/check_app.py` checks the sources of an app: it uses no internal class of the kit and forwards to the word card what the card
+  has to know of.
+- What apps took from internal classes is public: `TranslationSource.Request.onlineText()`, `MyMemorySource.SETTING`,
+  `WordTransfer.toAnki` and `Words.strip`. The internal classes are as before.
+- A translation corrected while AnkiDroid still takes the word is no longer followed by "Added": the earlier translation went there.
+  A refusal of AnkiDroid is told as before.
+- Each version says here what an app has to do when it moves to it, from 0.8.0 on.
+
+### What an app has to do
+
+- Run `python3 kit/tools/check_app.py` with all source folders of the app in its tests.
+- In place of `OnlineAnswers.question` and `phrase` take `request.onlineText()`, of `Whitespace.strip` `Words.strip`, of
+  `WordActions.transfer` with `WordsTsv` `WordTransfer.toAnki`, of the text `"mymemory"` `MyMemorySource.SETTING`.
+
 ## 0.9.0 (2026-12-25)
 
 - While a translation is edited, the word card has only Cancel and Done below, in place of the save, close and translate buttons.
   Cancel brings the card and the reader's dictionary back to what they were before the edit, even if the app was left during it.
   Done and Back keep what was typed. The word is saved from the card, after the edit.
 - `WordCard.onBack()` leaves an empty field the reader has tapped and returns `true`; before, the host closed the card.
+
+### What an app has to do
+
+- Nothing, if it calls `WordCard.onBack()` as 0.8.0 asks.
 
 ## 0.8.0 (2026-12-25)
 
@@ -20,6 +40,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
   translation. The card finds own translations under dictionary headwords and offers an empty field when it has no translation.
 - Done keeps the edit in the reader's dictionary. The save button sends the resulting selection to AnkiDroid or to the file.
   Hosts should call `WordCard.onBack()` before closing the card on Back and consume the event when it returns `true`.
+- `WordCard.setLowRoom` returns `true` only while the translation field has focus; before, all the time it was open.
+
+### What an app has to do
+
+- On Back call `if (!card.onBack()) card.close();` in place of `card.close()`. To try: the pencil, Back, the card is still there, Back,
+  the text.
 
 ## 0.7.1 (2026-12-24)
 
