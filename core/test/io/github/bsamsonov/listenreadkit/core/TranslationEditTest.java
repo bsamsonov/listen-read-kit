@@ -9,6 +9,7 @@ final class TranslationEditTest {
         dictionaryWords();
         outsideDictionary();
         otherArticles();
+        nothingChosen();
         allSensesOfOwn();
         writesAndCopies();
         System.out.println("TranslationEditTest: OK");
@@ -110,6 +111,26 @@ final class TranslationEditTest {
         eq("some — copy me", field.copied(" copy\nme "));
         eq("some", field.copied(" "));
         eq(field.initial(), field.written());
+    }
+
+    /** The reader took the mark off the only sense and writes a translation from scratch: it is still about that article. */
+    private static void nothingChosen() {
+        WordDict.Entry go = WordDict.translated("go", "move");
+        WordDict.Entry ownGo = WordDict.translated("GO", "travel");
+        WordDict.Entry ownWent = WordDict.translated("Went", "moved");
+        eq("go", unmarked("went", List.of(go), List.of()).word());
+        eq("", unmarked("went", List.of(go), List.of()).initial());
+        eq("GO", unmarked("went", List.of(go), List.of(ownGo)).word());
+        eq("Went", unmarked("went", List.of(go), List.of(ownWent)).word());
+        // Which of the articles is meant is not known, and an expression is not the tapped word.
+        WordDict.Entry leaf = WordDict.translated("leaf", "foliage");
+        WordDict.Entry leave = WordDict.translated("leave", "depart");
+        eq("leaves", unmarked("leaves", List.of(leaf, leave), List.of()).word());
+        eq("went", unmarked("went", List.of(WordDict.translated("go up", "rise")), List.of()).word());
+    }
+
+    private static TranslationEdit unmarked(String tapped, List<WordDict.Entry> dictionary, List<WordDict.Entry> own) {
+        return new TranslationEdit(tapped, null, List.of(), dictionary, own, List.of());
     }
 
     private static TranslationEdit edit(String tapped, WordDict.Entry chosen, List<WordDict.Entry> dictionary,

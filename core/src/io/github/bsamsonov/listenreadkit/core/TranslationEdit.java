@@ -30,6 +30,10 @@ public final class TranslationEdit {
 
     private static String word(String tapped, WordDict.Entry selected, List<WordDict.Entry> dictionary,
             List<WordDict.Entry> own) {
+        // Nothing is marked: a translation from scratch is about the only article, not about the tapped form of its word
+        if (selected == null && dictionary.size() == 1 && !WordActions.line(dictionary.get(0).headword).contains(" ")) {
+            selected = dictionary.get(0);
+        }
         if (selected != null && own.contains(selected)) return selected.headword;
         if (selected != null && CardTranslations.find(selected.headword, dictionary) != null) {
             WordDict.Entry same = CardTranslations.find(selected.headword, own);
