@@ -125,6 +125,7 @@ public final class ReadingActivity extends ThemedActivity {
     }
 
     @Override public void onBackPressed() {
+        if (card.onBack()) return;
         if (card.isOpen()) card.close();
         else super.onBackPressed();
     }

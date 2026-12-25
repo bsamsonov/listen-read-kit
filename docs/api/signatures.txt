@@ -276,6 +276,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public void close()
     public static String deckKey(android.content.Context)
     public boolean isOpen()
+    public boolean onBack()
     public void onDestroy()
     public void onRequestPermissionsResult(int)
     public void onStart()
@@ -319,6 +320,7 @@ resources
     color kit_surface
     color kit_text
     drawable kit_ic_clear
+    drawable kit_ic_edit
     drawable kit_ic_folder
     drawable kit_ic_refresh
     drawable kit_ic_sort
@@ -329,6 +331,8 @@ resources
     string kit_back
     string kit_chatgpt_prompt
     string kit_clear
+    string kit_copied
+    string kit_copy
     string kit_dict_absent
     string kit_dict_built_in
     string kit_dict_cancel

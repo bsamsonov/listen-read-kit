@@ -9,12 +9,14 @@
     <string name="kit_select_phrase_hint">Удерживайте слово и ведите пальцем, чтобы выделить фразу</string>
     <string name="kit_not_in_dict">Нет в словаре</string>
     <string name="kit_own_translation">Свой перевод</string>
-    <string name="kit_own_edit">Изменить</string>
+    <string name="kit_own_edit">Изменить перевод</string>
     <string name="kit_own_delete">Удалить</string>
     <string name="kit_own_delete_title">Удалить свой перевод?</string>
     <string name="kit_own_anki_unchanged">Карточка, уже добавленная в Anki, останется прежней.</string>
     <string name="kit_own_duplicate">Уже есть в Anki. В карточке Anki останется прежний перевод</string>
-    <string name="kit_translation_hint">Перевод</string>
+    <string name="kit_translation_hint">Введите свой перевод…</string>
+    <string name="kit_copy">Копировать</string>
+    <string name="kit_copied">Скопировано</string>
     <string name="kit_dict_loading">Словарь готовится…</string>
     <string name="kit_google_translate">Google Translate</string>
     <string name="kit_adding">Добавляю…</string>

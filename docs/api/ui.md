@@ -40,6 +40,7 @@ colors it has; create a new card to show the new theme.
 | `open(Words w, String source)` | Shows the card for `w`, replacing the current one. `source` is saved with the word; pass an empty string if there is none |
 | `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
 | `isOpen()` | Whether the card is visible |
+| `onBack()` | Leaves the translation field and returns `true` if there is something to return to. An empty field on a card with no translation returns `false` |
 | `setLowRoom(boolean)` | Tells the card that little height is left. `true` means: give the card the room of everything above it. See [The keyboard](#the-keyboard) |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
@@ -59,15 +60,13 @@ The sentence saved as the example, and sent to the source, is `Words.sentence()`
 
 ### The keyboard
 
-The Own translation field needs the keyboard, which leaves little of the screen. The card cannot take the room of
-your views, so the host does it:
+The translation field leaves little room when the keyboard is open. The host can give the card more room.
 
 1. Give the activity `android:windowSoftInputMode="adjustResize"`, and the layout `setFitsSystemWindows(true)`. On Android 15
    the layout then keeps its height and gets the keyboard as bottom padding, so subtract the padding.
-2. In `onMeasure` of the layout, before `super.onMeasure`, call `setLowRoom(low)`. `low` is your decision:
-   the example takes less than 480 dp.
-3. When it returns `true`, hide everything above the card; when `false`, show it. It is `true` only while the field is open and `low` is
-   `true`. The card hides and shows the row of translation buttons itself.
+2. In `onMeasure` of the layout, before `super.onMeasure`, call `setLowRoom(low)`. The example treats less than 480 dp as low room.
+3. Hide everything above the card while the call returns `true`, and show it otherwise. The call returns `true` when there is low
+   room and the translation field has focus. The card manages the visibility of its row of translation buttons.
 
 ```java
 @Override protected void onMeasure(int width, int height) {
@@ -82,15 +81,27 @@ your views, so the host does it:
 
 Without this the field works, but on a small screen little of it is seen while typing.
 
+Call `WordCard.onBack()` before closing the card on Back. When it returns `true`, the card has handled the event.
+
+```java
+@Override public void onBackPressed() {
+    if (card.onBack()) return;
+    if (card.isOpen()) card.close();
+    else super.onBackPressed();
+}
+```
+
 ### What the reader sees
 
 1. The card shows a loading message while the dictionary is searched. The save button is disabled.
-2. When entries are found, the first sense of the first entry is chosen. A tap chooses or unchooses a sense.
-   Senses of one headword can be combined; a sense of another headword starts the choice over.
-3. When a word is found in the reader's own dictionary, its senses are shown first, with Edit and Delete buttons.
-   Otherwise, when a word is not found, the translation source is asked, if there is one. While it works, a single word can already be saved
-   to the file without a translation; a selected phrase cannot. Under its answer there is the Own translation button, for an answer
-   that is wrong; the field opens empty.
+2. The card looks for own translations of the tapped word and the dictionary headwords. Own translations of the tapped word
+   and of the first entry appear at the top. Others appear above their dictionary entry. The first own translation at the top
+   is selected if present, or the first sense of the first dictionary entry. A tap chooses or unchooses a sense. Senses of one
+   headword can be combined. Choosing a different headword starts the choice over.
+3. If there are no entries, the card asks the source, if available. During the lookup, a single word can already be saved to the
+   file without a translation. When translations or parts of the word are shown, the title has a pencil that opens the field
+   with the selected translation. A selected part opens an empty field. If there is nothing to show, an empty field appears
+   without opening the keyboard.
 4. The save button reads "To Anki" or "To file". The saved translation is the chosen senses in the order of tapping, joined with `; `.
    The saved word is the headword of the chosen senses, or the selected text when there is no entry.
 5. A word is written to `words.tsv` first, then copied to Downloads, then added to AnkiDroid. A word without a translation,
@@ -99,13 +110,14 @@ Without this the field works, but on a small screen little of it is seen while t
 The first save with AnkiDroid and no permission asks for it. The card asks once per card object;
 after a refusal words go to the file.
 
-Text typed into the Own translation field is kept in `own_translations.tsv` on closing the field, on stopping the
-activity and on saving the word. An empty field leaves the earlier translation intact. Delete asks for confirmation.
-Saving to AnkiDroid and `words.tsv` requires the save button. Editing or deleting a translation leaves existing
-notes and saved words intact.
+Copy puts the word and the field's text on the clipboard. Delete is available for an existing own translation and asks for
+confirmation. Done and Back keep a changed translation in `own_translations.tsv` and select it on the card. Closing or replacing
+the card keeps the edit too. Stopping the activity stores changed text and leaves the field open. An empty field leaves the
+earlier translation intact. The save button leaves the field and saves the resulting selection to `words.tsv` and AnkiDroid.
+Editing or deleting a translation leaves existing notes and saved words intact.
 
 If the dictionary cannot be opened, the card shows the exception message. The reader's own entry is still available
-when present. Otherwise the card offers the Own translation field and, for a single word, saving to the file.
+when present. Otherwise the card offers the empty translation field and, for a single word, saving to the file.
 The source is not asked in this case.
 
 The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app

@@ -2,6 +2,7 @@ package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
 import io.github.bsamsonov.listenreadkit.core.Card;
+import io.github.bsamsonov.listenreadkit.core.CardTranslations;
 import io.github.bsamsonov.listenreadkit.core.DownloadsCopy;
 import io.github.bsamsonov.listenreadkit.core.EntryOrder;
 import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
@@ -10,6 +11,7 @@ import io.github.bsamsonov.listenreadkit.core.SenseGroups;
 import io.github.bsamsonov.listenreadkit.core.SenseHint;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.Trace;
+import io.github.bsamsonov.listenreadkit.core.TranslationEdit;
 import io.github.bsamsonov.listenreadkit.core.UnsavedTranslations;
 import io.github.bsamsonov.listenreadkit.core.WordActions;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
@@ -20,6 +22,8 @@ import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
@@ -29,7 +33,9 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -51,6 +57,8 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -65,13 +73,13 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -185,14 +193,18 @@ public final class WordCard extends LinearLayout {
     /** For the bar at the bottom of the screen, shown together with the card; height is WRAP_CONTENT. */
     public final LinearLayout buttons;
     private final TextView title;
+    private final ImageButton pencil;
     private final LinearLayout senses;
     private final ScrollView scroll;
     private final Button add;
     private final Button translateWord;
     /** The row of the translate buttons. */
     private final View translationBar;
-    /** For a translation of the reader's own, shown after its button or Edit. Empty over an answer: what is in it is kept. */
     private final EditText own;
+    private final FrameLayout ownRow;
+    private final ImageButton clearOwn;
+    private final LinearLayout ownActions;
+    private final Button deleteOwn;
 
     private volatile Words words;
     private TranslationSource.Lookup lookup;
@@ -218,14 +230,15 @@ public final class WordCard extends LinearLayout {
     private List<WordParts.Part> parts = Collections.emptyList();
     /** The rows are parts or doubtful translations: a word can be saved without any of them. */
     private boolean showsParts;
-    private WordDict.Entry ownEntry;
+    private final List<WordDict.Entry> ownEntries = new ArrayList<>();
+    private final Set<WordDict.Sense> correctedSenses = new HashSet<>();
+    private int topOwnCount;
     private AlertDialog deleteDialog;
-    private OwnEdit ownEdit;
-    /** Kept across onStop and the save after a permission question. Worker only. */
-    private static final class OwnEdit {
-        boolean replaced;
-    }
+    private TranslationEdit edit;
+    private boolean editsRows, saveBeforeEdit;
+    private int scrollBeforeEdit;
     private TranslationSource.Result pendingSupplement;
+    private TranslationSource.Result shownSupplement;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
     private WordDict.Entry supplementEntry;
     private LinearLayout supplementSection;
@@ -251,22 +264,50 @@ public final class WordCard extends LinearLayout {
         setBackground(back);
         setElevation(dp(12));
         setClickable(true);   // taps between the rows must not reach the text below
+        setFocusableInTouchMode(true);   // an empty translation field does not take focus on its own
         setDefaultFocusHighlightEnabled(false);   // focus comes here when the field gives it up
         setVisibility(GONE);
 
+        LinearLayout heading = new LinearLayout(activity);
         title = text(20);
-        addView(title);
+        heading.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        pencil = Ui.iconButton(activity, R.drawable.kit_ic_edit, R.string.kit_own_edit, colors, colors.accent);
+        pencil.setVisibility(GONE);
+        pencil.setOnClickListener(v -> { Ui.buzz(v); openOwnTranslation(true); });
+        LayoutParams icon = new LayoutParams(dp(48), dp(48));
+        icon.gravity = Gravity.TOP;
+        heading.addView(pencil, icon);
+        addView(heading);
+
         own = ownField();
-        LayoutParams ownRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ownRow.setMargins(0, dp(4), dp(12), dp(4));
-        addView(own, ownRow);
+        clearOwn = Ui.iconButton(activity, R.drawable.kit_ic_clear, R.string.kit_clear, colors, colors.accent);
+        clearOwn.setOnClickListener(v -> own.setText(""));
+        ownRow = new FrameLayout(activity);
+        ownRow.setVisibility(GONE);
+        ownRow.addView(own, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ownRow.addView(clearOwn, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        LayoutParams fieldRow = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        fieldRow.setMargins(0, dp(4), dp(12), dp(4));
+        addView(ownRow, fieldRow);
+
         senses = new LinearLayout(activity);
         senses.setOrientation(VERTICAL);
+        ownActions = new LinearLayout(activity);
+        ownActions.setVisibility(GONE);
+        LayoutParams copy = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        copy.setMarginEnd(dp(8));
+        ownActions.addView(ownButton(R.string.kit_copy, this::copyOwnTranslation), copy);
+        deleteOwn = ownButton(R.string.kit_own_delete, this::confirmDelete);
+        ownActions.addView(deleteOwn, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(VERTICAL);
+        content.addView(senses);
+        content.addView(ownActions);
         scroll = new ScrollView(activity);
         scroll.setScrollbarFadingEnabled(false);   // there is more below
         Ui.scrollbar(scroll, colors.text);
         scroll.setPadding(0, 0, dp(12), 0);
-        scroll.addView(senses);
+        scroll.addView(content);
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         buttons = new LinearLayout(activity);
@@ -323,24 +364,19 @@ public final class WordCard extends LinearLayout {
 
     private EditText ownField() {
         EditText field = new EditText(activity);
-        field.setVisibility(GONE);
         field.setTextSize(20);
         field.setTextColor(colors.text);
         field.setHintTextColor(colors.muted);
         field.setHint(R.string.kit_translation_hint);
-        field.setBackground(Ui.filled(activity, colors.selected, 10));
-        field.setPadding(dp(12), dp(8), dp(12), dp(8));
         field.setMinHeight(dp(56));
         // One line of text which wraps, with Done on the keyboard
         field.setInputType(InputType.TYPE_CLASS_TEXT);
         field.setHorizontallyScrolling(false);
         field.setMaxLines(3);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setOnFocusChangeListener((v, focused) -> requestLayout());
         field.setOnEditorActionListener((v, action, event) -> {
-            if (add.isEnabled()) {
-                Ui.buzz(v);
-                add();
-            }
+            leaveField();
             return true;
         });
         field.addTextChangedListener(new TextWatcher() {
@@ -351,102 +387,178 @@ public final class WordCard extends LinearLayout {
         return field;
     }
 
-    private boolean typing() { return own.getVisibility() == VISIBLE; }
+    private boolean typing() { return edit != null; }
 
     /** Empty while the field is closed. */
     private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
 
-    private void offerOwnTranslation(int style) {
-        Button b = Ui.button(activity, false, colors);
-        Ui.style(b, style, colors);
-        b.setTextSize(18);
-        b.setText(R.string.kit_own_translation);
-        b.setOnClickListener(v -> { Ui.buzz(v); openOwnTranslation(); });
-        LayoutParams row = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
-        row.topMargin = dp(4);
-        senses.addView(b, row);
+    private void updatePencil() {
+        boolean visible = !typing() && !dictionaryPending && lookup == null && (!rows.isEmpty() || showsParts);
+        pencil.setVisibility(visible ? VISIBLE : GONE);
     }
 
-    private void openOwnTranslation() {
-        if (words == null || dictionaryPending) return;
-        cancelLookup();   // its answer would take the field away with what has been typed
-        senses.removeAllViews();
-        chosen.clear();
-        rows.clear();
-        entry = null;
-        showsParts = false;
-        ownEdit = new OwnEdit();
-        own.setVisibility(VISIBLE);
-        own.setText(joined(ownEntry));
+    private void openOwnTranslation(boolean focus) {
+        scrollBeforeEdit = scroll.getScrollY();
+        saveBeforeEdit = add.isEnabled();
+        editsRows = focus;
+        TranslationEdit opened = new TranslationEdit(words.word(), chosen.isEmpty() ? null : entry,
+                chosen, dictionaryEntries, ownEntries, parts);
+        edit = opened;
+        GradientDrawable background = Ui.filled(activity, focus ? colors.selected : 0, 10);
+        if (!focus) background.setStroke(dp(1), colors.accent, dp(4), dp(3));
+        own.setBackground(background);
+        own.setPaddingRelative(dp(12), dp(8), dp(48), dp(8));
+        ownRow.setVisibility(VISIBLE);
+        own.setText(opened.initial());
         own.setSelection(own.length());
         ownChanged();
+        updateDelete();
+        updatePencil();
+        if (!focus) return;
+        senses.setVisibility(GONE);
+        ownActions.setVisibility(VISIBLE);
+        scroll.scrollTo(0, 0);
         own.requestFocus();
-        own.post(() -> { if (typing()) keyboard().showSoftInput(own, InputMethodManager.SHOW_IMPLICIT); });
+        own.post(() -> {
+            if (edit == opened && own.hasFocus()) keyboard().showSoftInput(own, InputMethodManager.SHOW_IMPLICIT);
+        });
     }
 
     private void ownChanged() {
-        if (!typing() || words == null) return;
-        String text = ownText();
-        fileOnly = text.isEmpty() && !words.isPhrase();   // an empty phrase saves nowhere: the label stays
-        unknownPhrase = !WordActions.canSave(words.isPhrase(), text);
-        add.setText(saveLabel());
-        add.setEnabled(!unknownPhrase);
+        if (!typing()) return;
+        clearOwn.setVisibility(own.length() == 0 ? GONE : VISIBLE);
+        updateSave();
     }
 
-    private static String joined(WordDict.Entry entry) {
-        List<String> texts = new ArrayList<>();
-        if (entry != null) for (WordDict.Sense sense : entry.senses) texts.add(sense.translations);
-        return String.join("; ", texts);
+    private void updateDelete() {
+        deleteOwn.setVisibility(CardTranslations.find(edit.word(), ownEntries) == null ? GONE : VISIBLE);
     }
 
-    /** Queues the text before the card can change its word or language. */
-    private void storeOwnTranslation(Consumer<Boolean> done) {
-        String text = ownText();
-        if (text.isEmpty()) {
-            if (done != null) WORKER.execute(() -> done.accept(false));
-            return;
-        }
-        String word = words.word(), target = lang;
-        OwnEdit edit = ownEdit;
+    private boolean hasEditedText() {
+        // A write during onStop leaves the field open and the old selection in place.
+        return typing() && (edit.written() != null || edit.isChanged(ownText()));
+    }
+
+    private void updateSave() {
+        boolean changed = hasEditedText();
+        boolean translated = changed && !ownText().isEmpty();
+        add.setText(saveLabel(fileOnly && !translated));
+        if (typing()) add.setEnabled(changed ? translated : saveBeforeEdit);
+    }
+
+    private void copyOwnTranslation() {
+        String copied = edit.copied(ownText());
+        activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(edit.word(), copied));
+        if (Build.VERSION.SDK_INT <= 32) Toast.makeText(activity, R.string.kit_copied, Toast.LENGTH_SHORT).show();
+    }
+
+    /** Keep the new entry visible even if the file cannot take it yet. */
+    private void storeOwnTranslation() {
+        if (!typing()) return;
+        String text = edit.store(ownText());
+        if (text == null) return;
+        String word = edit.word(), target = lang;
+        WordDict.Entry previous = CardTranslations.find(word, ownEntries);
+        forgetOwn(previous);
+        WordDict.Sense sense = new WordDict.Sense("", "", text);
+        ownEntries.add(new WordDict.Entry(word, List.of(sense)));
+        if (edit.corrects()) correctedSenses.add(sense);
+        updateDelete();
+
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
             try {
                 OwnTranslations own = new OwnTranslations(ownFile(app));
-                UnsavedTranslations.Stored stored = UNSAVED.put(own, word, target, text, LocalDate.now());
-                edit.replaced |= stored.replaced();
-                if (stored.changed()) exportOwn(app);
+                if (UNSAVED.put(own, word, target, text, LocalDate.now()).changed()) exportOwn(app);
             } catch (IOException | RuntimeException e) {
                 ownFailed(app, e);
             }
-            if (done != null) done.accept(edit.replaced);
         });
     }
 
-    /** Closes the field, keeping the text in the reader's dictionary. */
+    private void forgetOwn(WordDict.Entry previous) {
+        if (previous == null) return;
+        ownEntries.remove(previous);
+        correctedSenses.removeAll(previous.senses);
+    }
+
+    /** For the host's back button, before it closes the card: leaves the field and returns true if there is something to return to. */
+    public boolean onBack() {
+        return isOpen() && typing() && (editsRows || !ownText().isEmpty()) && leaveField();
+    }
+
+    private boolean leaveField() {
+        if (!typing()) return false;
+        storeOwnTranslation();
+        WordDict.Entry written = edit.written() == null ? null : CardTranslations.find(edit.word(), ownEntries);
+        if (written == null && !editsRows) {
+            hideKeyboard();
+            return false;
+        }
+        closeField();
+        if (written == null) {
+            int y = scrollBeforeEdit;
+            afterLayout(() -> scroll.scrollTo(0, y));
+        } else {
+            pendingSupplement = shownSupplement;
+            resetEntries();
+            saved = false;
+            show(dictionaryEntries, dictionaryError, false, written);
+            View row = rows.get(written.senses.get(0));
+            afterLayout(() -> reveal(row));
+        }
+        return true;
+    }
+
+    private static void reveal(View row) {
+        row.requestRectangleOnScreen(new Rect(0, 0, row.getWidth(), row.getHeight()), true);
+    }
+
+    private void afterLayout(Runnable action) {
+        int mine = cardId;
+        scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                scroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (isOpen() && words != null && cardId == mine && !typing()) action.run();
+                return true;
+            }
+        });
+    }
+
+    /** Closing the card still keeps what was typed. */
     private void dropOwnTranslation() {
         if (!typing()) return;
-        storeOwnTranslation(null);
+        storeOwnTranslation();
+        closeField();
+    }
+
+    private void closeField() {
         hideKeyboard();
-        own.setVisibility(GONE);
+        edit = null;
+        ownRow.setVisibility(GONE);
         own.setText("");
-        ownEdit = null;
+        ownActions.setVisibility(GONE);
+        senses.setVisibility(VISIBLE);
         translationBar.setVisibility(VISIBLE);
+        updatePencil();
+        add.setEnabled(saveBeforeEdit);
+        updateSave();
     }
 
     private void hideKeyboard() {
         keyboard().hideSoftInputFromWindow(getWindowToken(), 0);
-        own.clearFocus();
+        if (own.hasFocus()) requestFocus();
     }
 
     private InputMethodManager keyboard() { return activity.getSystemService(InputMethodManager.class); }
 
     /**
      * For the host's layout, before it measures: {@code low} says that little height is left, as with the keyboard
-     * on the screen. While a translation is being typed the card then does without the translate buttons, and true
+     * on the screen. While the translation field has focus the card then does without the translate buttons, and true
      * is returned: the host should give the card the room of everything above it.
      */
     public boolean setLowRoom(boolean low) {
-        boolean wanted = low && isOpen() && typing();
+        boolean wanted = low && isOpen() && typing() && own.hasFocus();
         int visibility = wanted ? GONE : VISIBLE;
         if (translationBar.getVisibility() != visibility) translationBar.setVisibility(visibility);
         return wanted;
@@ -471,10 +583,14 @@ public final class WordCard extends LinearLayout {
     /** AnkiDroid may be installed or removed while the app runs. */
     private void checkAnki() {
         ankiAvailable = AnkiDroid.isAvailable(activity);
-        add.setText(saveLabel());
+        updateSave();
     }
 
     private int saveLabel() {
+        return saveLabel(fileOnly);
+    }
+
+    private int saveLabel(boolean fileOnly) {
         return WordActions.toAnki(ankiAvailable, fileOnly) ? R.string.kit_to_anki : R.string.kit_to_file;
     }
 
@@ -486,7 +602,7 @@ public final class WordCard extends LinearLayout {
 
     /** For the host's {@code onStop}: let the translation source release UI-related resources. */
     public void onStop() {
-        storeOwnTranslation(null);
+        storeOwnTranslation();
         if (translationSource != null) translationSource.onStop();
     }
 
@@ -522,24 +638,18 @@ public final class WordCard extends LinearLayout {
         words = w;
         lang = Dicts.current(activity);
         this.source = source;
-        chosen.clear();
-        rows.clear();
-        entry = null;
-        manuallyChosen = false;
+        resetEntries();
         dictionaryPending = true;
         dictionaryEntries = Collections.emptyList();
         dictionaryError = null;
         parts = Collections.emptyList();
-        showsParts = false;
-        ownEntry = null;
+        ownEntries.clear();
+        correctedSenses.clear();
         pendingSupplement = null;
-        supplementEntry = null;
-        supplementSection = null;
+        updatePencil();
         unknownPhrase = w.isPhrase();
         fileOnly = false;
         saved = false;
-        senses.removeAllViews();
-        scroll.scrollTo(0, 0);
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
         translateWord.setText(w.isPhrase() ? R.string.kit_translate_phrase : R.string.kit_translate_word);
@@ -568,17 +678,9 @@ public final class WordCard extends LinearLayout {
                 Log.e(TAG, "dictionary: " + Trace.of(e));
                 error = app.getString(R.string.kit_dict_unread, why(app, e));
             }
-            WordDict.Entry own = null;
-            try {
-                OwnTranslations file = new OwnTranslations(ownFile(app));
-                if (UNSAVED.retry(file, LocalDate.now())) exportOwn(app);
-                own = UNSAVED.find(file, w.word(), foundLang);
-            } catch (IOException | RuntimeException e) {
-                Log.e(TAG, "own_translations.tsv: " + Trace.of(e));
-            }
+            List<WordDict.Entry> ownFound = findOwnTranslations(app, w.word(), found, foundLang);
             Log.d(TAG, "lookup " + (System.nanoTime() - started) / 1000 + " us");
             String failed = error, answered = foundLang;
-            WordDict.Entry ownFound = own;
             List<WordParts.Part> splitFound = split;
             main.post(() -> {
                 if (words != w || cardId != mine) return;
@@ -587,11 +689,32 @@ public final class WordCard extends LinearLayout {
                     pendingSupplement = null;
                     lang = answered;
                 }
-                ownEntry = ownFound;
+                ownEntries.addAll(ownFound);
                 parts = splitFound;
-                show(found, failed, true);
+                show(found, failed, true, null);
             });
         });
+    }
+
+    private List<WordDict.Entry> findOwnTranslations(Context app, String tapped, List<WordDict.Entry> found, String target) {
+        OwnTranslations file;
+        try {
+            file = new OwnTranslations(ownFile(app));
+            if (UNSAVED.retry(file, LocalDate.now())) exportOwn(app);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "own_translations.tsv: " + Trace.of(e));
+            return List.of();
+        }
+        List<WordDict.Entry> entries = new ArrayList<>();
+        for (String word : CardTranslations.words(tapped, found)) {
+            try {
+                WordDict.Entry own = UNSAVED.find(file, word, target);
+                if (own != null) entries.add(own);
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "own_translations.tsv: " + Trace.of(e));
+            }
+        }
+        return entries;
     }
 
     /** The word and what has become of it, in one line while it fits. */
@@ -617,24 +740,44 @@ public final class WordCard extends LinearLayout {
         list.add(e);
     }
 
-    private void show(List<WordDict.Entry> found, String error, boolean askMissing) {
+    private void resetEntries() {
+        senses.removeAllViews();
+        rows.clear();
+        chosen.clear();
+        entry = null;
+        supplementEntry = null;
+        supplementSection = null;
+        shownSupplement = null;
+        topOwnCount = 0;
+        manuallyChosen = false;
+        showsParts = false;
+        scroll.scrollTo(0, 0);
+    }
+
+    private void show(List<WordDict.Entry> found, String error, boolean askMissing, WordDict.Entry preferred) {
         dictionaryPending = false;
         dictionaryEntries = found;
         dictionaryError = error;
         TranslationSource.Result supplement = pendingSupplement;
         pendingSupplement = null;
-        if (ownEntry != null || !found.isEmpty()) {
-            if (ownEntry != null) {
-                showOwnEntry();
-                addEntries(senses, found);
-                toggle(ownEntry, ownEntry.senses.get(0));
-            } else showEntries(found);
+        if (!ownEntries.isEmpty() || !found.isEmpty()) {
+            List<WordDict.Entry> ordered = CardTranslations.ordered(words.word(), found, ownEntries);
+            addOwnEntries(ordered, 0);
+            topOwnCount = senses.getChildCount();
+            for (int i = 0; i < found.size(); i++) {
+                if (i > 0) addOwnEntries(ordered, i);
+                addEntry(senses, found.get(i), i == 0);
+            }
+            WordDict.Entry selected = preferred != null ? preferred : CardTranslations.first(words.word(), found, ordered);
+            if (selected != null && !selected.senses.isEmpty()) toggle(selected, selected.senses.get(0));
             message(error != null ? error : "");
+            fillTranslate(false);
             unknownPhrase = false;
             fileOnly = false;
             add.setText(saveLabel());
             add.setEnabled(!chosen.isEmpty());
             if (supplement != null) addSupplement(supplement);
+            updatePencil();
             return;
         }
         if (supplement != null) showSupplement(supplement);
@@ -642,23 +785,15 @@ public final class WordCard extends LinearLayout {
         else lookupMissing(words);
     }
 
-    private void showOwnEntry() {
-        LinearLayout ownSection = new LinearLayout(activity);
-        ownSection.setOrientation(VERTICAL);
-        TextView label = attribution(activity.getText(R.string.kit_own_translation));
-        ownSection.addView(label);
-        addEntries(ownSection, List.of(ownEntry));
-        LinearLayout actions = new LinearLayout(activity);
-        Button edit = ownButton(R.string.kit_own_edit, this::openOwnTranslation);
-        LayoutParams first = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        first.setMarginEnd(dp(8));
-        actions.addView(edit, first);
-        actions.addView(ownButton(R.string.kit_own_delete, this::confirmDelete),
-                new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LayoutParams below = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        below.topMargin = dp(8);
-        ownSection.addView(actions, below);
-        senses.addView(ownSection);
+    private void addOwnEntries(List<WordDict.Entry> ordered, int place) {
+        for (WordDict.Entry own : ordered) {
+            if (CardTranslations.place(own, words.word(), dictionaryEntries) != place) continue;
+            LinearLayout section = new LinearLayout(activity);
+            section.setOrientation(VERTICAL);
+            section.addView(attribution(activity.getText(R.string.kit_own_translation)));
+            addEntry(section, own, true);
+            senses.addView(section);
+        }
     }
 
     private Button ownButton(int label, Runnable action) {
@@ -671,14 +806,15 @@ public final class WordCard extends LinearLayout {
     }
 
     private void confirmDelete() {
-        if (words == null || dictionaryPending || deleteDialog != null) return;
+        if (!typing() || deleteDialog != null) return;
         int mine = cardId;
+        TranslationEdit confirmed = edit;
         deleteDialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.kit_own_delete_title)
                 .setMessage(R.string.kit_own_anki_unchanged)
                 .setNegativeButton(R.string.kit_dict_cancel, null)
                 .setPositiveButton(R.string.kit_own_delete, (dialog, which) -> {
-                    if (cardId == mine && deleteDialog == dialog) deleteOwnTranslation();
+                    if (cardId == mine && edit == confirmed && deleteDialog == dialog) deleteOwnTranslation();
                 })
                 .create();
         deleteDialog.setOnDismissListener(dialog -> { if (deleteDialog == dialog) deleteDialog = null; });
@@ -694,29 +830,26 @@ public final class WordCard extends LinearLayout {
 
     private void deleteOwnTranslation() {
         Words w = words;
-        if (w == null || ownEntry == null) return;
+        String word = edit.word(), target = lang;
+        WordDict.Entry previous = CardTranslations.find(word, ownEntries);
+        closeField();
         int mine = ++cardId;
-        String target = lang;
         Context app = activity.getApplicationContext();
         cancelLookup();
         closeTranslation();
         dictionaryPending = true;
-        senses.removeAllViews();
-        entry = null;
-        chosen.clear();
-        rows.clear();
-        supplementEntry = null;
-        supplementSection = null;
+        resetEntries();
         pendingSupplement = null;
-        manuallyChosen = false;
+        unknownPhrase = w.isPhrase();
         saved = false;
         add.setEnabled(false);
+        updatePencil();
         WORKER.execute(() -> {
             boolean removed = false;
             try {
                 OwnTranslations own = new OwnTranslations(ownFile(app));
-                boolean existed = own.find(w.word(), target) != null;
-                UNSAVED.remove(own, w.word(), target);
+                boolean existed = own.find(word, target) != null;
+                UNSAVED.remove(own, word, target);
                 removed = true;
                 if (existed) exportOwn(app);
             } catch (IOException | RuntimeException e) {
@@ -725,60 +858,53 @@ public final class WordCard extends LinearLayout {
             boolean success = removed;
             main.post(() -> {
                 if (words != w || cardId != mine) return;
-                if (success) ownEntry = null;
-                show(dictionaryEntries, dictionaryError, false);
+                if (success) forgetOwn(previous);
+                show(dictionaryEntries, dictionaryError, true, null);
             });
         });
     }
 
-    private void showEntries(List<WordDict.Entry> found) {
-        addEntries(senses, found);
-        if (!found.isEmpty() && !found.get(0).senses.isEmpty()) toggle(found.get(0), found.get(0).senses.get(0));
-    }
-
-    private void addEntries(LinearLayout list, List<WordDict.Entry> found) {
-        for (WordDict.Entry e : found) {
-            // The title says it already; further down a headword also ends the senses of the one above.
-            if (e != found.get(0) || !e.headword.equalsIgnoreCase(words.word())) {
-                TextView head = text(20);
-                head.setTypeface(Typeface.DEFAULT_BOLD);
-                head.setText(e.headword);
-                head.setTextColor(colors.accent);
-                head.setPadding(0, dp(6), 0, dp(2));
-                list.addView(head);
+    private void addEntry(LinearLayout list, WordDict.Entry e, boolean first) {
+        // The title says it already; further down a headword also ends the senses of the one above.
+        if (!first || !e.headword.equalsIgnoreCase(words.word())) {
+            TextView head = text(20);
+            head.setTypeface(Typeface.DEFAULT_BOLD);
+            head.setText(e.headword);
+            head.setTextColor(colors.accent);
+            head.setPadding(0, dp(6), 0, dp(2));
+            list.addView(head);
+        }
+        List<List<WordDict.Sense>> groups = SenseGroups.byPos(e.senses);
+        for (List<WordDict.Sense> group : groups) {
+            String label = SenseGroups.posLabel(group.get(0).pos);
+            // Untagged senses after tagged ones must not read as part of the group above.
+            if (label.isEmpty() && group != groups.get(0)) label = "other";
+            if (!label.isEmpty()) {
+                TextView header = text(13);
+                header.setText(label);
+                header.setTextColor(colors.muted);
+                header.setPaddingRelative(dp(12), dp(6), dp(12), dp(2));
+                list.addView(header);
             }
-            List<List<WordDict.Sense>> groups = SenseGroups.byPos(e.senses);
-            for (List<WordDict.Sense> group : groups) {
-                String label = SenseGroups.posLabel(group.get(0).pos);
-                // Untagged senses after tagged ones must not read as part of the group above.
-                if (label.isEmpty() && group != groups.get(0)) label = "other";
-                if (!label.isEmpty()) {
-                    TextView header = text(13);
-                    header.setText(label);
-                    header.setTextColor(colors.muted);
-                    header.setPaddingRelative(dp(12), dp(6), dp(12), dp(2));
-                    list.addView(header);
+            for (WordDict.Sense s : group) {
+                TextView row = text(18);
+                if (s.gloss.isEmpty()) {
+                    row.setText(s.translations);
+                } else {
+                    SpannableStringBuilder t = new SpannableStringBuilder(s.translations);
+                    int from = t.length();
+                    t.append("\n").append(s.gloss);
+                    t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    t.setSpan(new ForegroundColorSpan(colors.muted), from, t.length(),
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    row.setText(t);
                 }
-                for (WordDict.Sense s : group) {
-                    TextView row = text(18);
-                    if (s.gloss.isEmpty()) {
-                        row.setText(s.translations);
-                    } else {
-                        SpannableStringBuilder t = new SpannableStringBuilder(s.translations);
-                        int from = t.length();
-                        t.append("\n").append(s.gloss);
-                        t.setSpan(new RelativeSizeSpan(0.78f), from, t.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        t.setSpan(new ForegroundColorSpan(colors.muted), from, t.length(),
-                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        row.setText(t);
-                    }
-                    row.setPadding(dp(12), dp(4), dp(12), dp(4));
-                    row.setMinHeight(dp(48));
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; toggle(e, s); });
-                    rows.put(s, row);
-                    list.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                }
+                row.setPadding(dp(12), dp(4), dp(12), dp(4));
+                row.setMinHeight(dp(48));
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; toggle(e, s); });
+                rows.put(s, row);
+                list.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
         }
     }
@@ -803,15 +929,16 @@ public final class WordCard extends LinearLayout {
         add.setEnabled(!unknownPhrase);
         senses.removeAllViews();
         if (doubtful != null) {
-            addEntries(senses, List.of(doubtful.entry()));
+            addEntry(senses, doubtful.entry(), true);
             if (doubtful.attribution() != null) senses.addView(attribution(doubtful.attribution()));
         }
         for (WordParts.Part part : parts) {
-            if (part.entry() != null) addEntries(senses, List.of(part.entry()));
+            if (part.entry() != null) addEntry(senses, part.entry(), true);
             else senses.addView(affix(part.affix()));
         }
-        offerOwnTranslation(Ui.SECOND);
         if (hint != null) senses.addView(hint);
+        if (showsParts) updatePencil();
+        else openOwnTranslation(false);
     }
 
     /** A piece of a word which is no word itself, and what it adds. */
@@ -871,7 +998,7 @@ public final class WordCard extends LinearLayout {
         cancelLookup();
         // The dictionary may still be loading when the source answers; its entries keep the first choice.
         if (dictionaryPending) pendingSupplement = result;
-        else if (ownEntry != null || !dictionaryEntries.isEmpty()) {
+        else if (!ownEntries.isEmpty() || !dictionaryEntries.isEmpty()) {
             if (!typing()) addSupplement(result);
         }
         else if (WordActions.canReplaceField(ownText())) showSupplement(result);
@@ -880,7 +1007,7 @@ public final class WordCard extends LinearLayout {
     /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
     private void acceptSentence(Words w, String translation) {
         if (words != w || !TargetLang.isBuiltIn(lang) || w.isPhrase() || dictionaryPending || manuallyChosen || saved
-                || ownEntry != null || typing()) return;
+                || !ownEntries.isEmpty() || typing()) return;
         WordDict.Sense hint = SenseHint.find(dictionaryEntries, translation);
         if (hint == null) return;
         for (WordDict.Entry e : dictionaryEntries) {
@@ -891,16 +1018,8 @@ public final class WordCard extends LinearLayout {
             int mine = translationId;
             String target = lang;
             // The dictionary rows may have arrived just before the translation and still need layout.
-            scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override public boolean onPreDraw() {
-                    scroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                    if (currentTranslation(w, mine, target) && !manuallyChosen && !saved && chosen.contains(hint)) {
-                        Rect bounds = new Rect();
-                        row.getHitRect(bounds);
-                        scroll.requestChildRectangleOnScreen(senses, bounds, true);
-                    }
-                    return true;
-                }
+            afterLayout(() -> {
+                if (currentTranslation(w, mine, target) && !manuallyChosen && !saved && chosen.contains(hint)) reveal(row);
             });
             return;
         }
@@ -923,24 +1042,21 @@ public final class WordCard extends LinearLayout {
             result = new WordDict.Entry(e.headword, result.senses);
             break;
         }
+        shownSupplement = supplement;
         supplementEntry = result;
         supplementSection = new LinearLayout(activity);
         supplementSection.setOrientation(VERTICAL);
-        addEntries(supplementSection, List.of(result));
+        addEntry(supplementSection, result, true);
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
-        senses.addView(supplementSection, ownEntry == null ? 0 : 1);
+        senses.addView(supplementSection, topOwnCount);
         if (chosenBefore && supplement.doubtful()) add.setEnabled(!chosen.isEmpty());
         else if (chosenBefore) toggle(result, result.senses.get(0));
         scroll.scrollTo(0, 0);
     }
 
     private void showSupplement(TranslationSource.Result result) {
-        dropOwnTranslation();
-        senses.removeAllViews();
-        rows.clear();
-        chosen.clear();
-        entry = null;
-        scroll.scrollTo(0, 0);
+        if (typing()) closeField();
+        resetEntries();
         saved = false;
         fillTranslate(false);
         showTranslation(result);
@@ -948,10 +1064,10 @@ public final class WordCard extends LinearLayout {
 
     private void showTranslation(TranslationSource.Result result) {
         showsParts = false;
-        if (result.doubtful()) addEntries(senses, List.of(result.entry()));
-        else showEntries(List.of(result.entry()));
+        addEntry(senses, result.entry(), true);
+        if (!result.doubtful()) toggle(result.entry(), result.entry().senses.get(0));
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
-        offerOwnTranslation(Ui.OUTLINE);   // the answer may be wrong; a pale button would look like one more chosen sense
+        updatePencil();
         message("");
         unknownPhrase = false;
         fileOnly = false;
@@ -987,7 +1103,8 @@ public final class WordCard extends LinearLayout {
 
     private void add() {
         if (words == null) return;
-        if ((entry != null || !ownText().isEmpty()) && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
+        boolean translated = hasEditedText() ? !ownText().isEmpty() : !chosen.isEmpty();
+        if (translated && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
             asked = true;
             waiting = cardId;
             activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
@@ -1014,13 +1131,12 @@ public final class WordCard extends LinearLayout {
 
     private void save() {
         Words w = words;
-        if (w == null || dictionaryPending || unknownPhrase) return;
+        if (w == null || dictionaryPending || !add.isEnabled()) return;
+        leaveField();
+        if (unknownPhrase) return;
         int mine = cardId;
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
-        if (typing()) {
-            translations.add(ownText());   // there are no senses to choose where the field is offered
-        }
         Card card = new Card(entry == null ? WordActions.line(w.word()) : entry.headword, "", String.join("; ", translations),
                 sentence, source, lang);
         Context app = activity.getApplicationContext();
@@ -1031,11 +1147,12 @@ public final class WordCard extends LinearLayout {
         saved = true;
         add.setEnabled(false);
         message(activity.getString(R.string.kit_adding));
-        storeOwnTranslation(replaced -> SAVER.execute(() -> {
-            String result = save(app, card, deck, available, replaced);
+        if (typing()) saveBeforeEdit = false;   // the empty field stays open after a file-only save
+        boolean corrected = chosen.size() == 1 && correctedSenses.contains(chosen.get(0));
+        SAVER.execute(() -> {
+            String result = save(app, card, deck, available, corrected);
             main.post(() -> { if (words == w && cardId == mine) message(result); });
-        }));
-        if (typing()) hideKeyboard();
+        });
     }
 
     public static File wordsFile(Context c) { return new File(c.getExternalFilesDir(null), "words.tsv"); }
@@ -1062,7 +1179,7 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    private String save(Context c, Card card, String deck, boolean ankiAvailable, boolean ownReplaced) {
+    private String save(Context c, Card card, String deck, boolean ankiAvailable, boolean corrected) {
         File file = wordsFile(c);
         WordsTsv.Saved saved;
         try {
@@ -1078,7 +1195,7 @@ public final class WordCard extends LinearLayout {
         switch (new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card)) {
             case ADDED: return withOther(c, saved, c.getString(R.string.kit_added, deck));
             case DUPLICATE:
-                return withOther(c, saved, c.getString(ownReplaced ? R.string.kit_own_duplicate : R.string.kit_duplicate));
+                return withOther(c, saved, c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate));
             case NO_ANKIDROID: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
             case NO_PERMISSION: return onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
             case NOTE_TYPE_CHANGED:

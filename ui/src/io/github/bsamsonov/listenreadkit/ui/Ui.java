@@ -72,13 +72,17 @@ public final class Ui {
 
     /** A button with only an icon, in the color of the text; the description is also its tooltip. */
     public static ImageButton iconButton(Context c, int icon, int description) {
+        Palette p = new Palette(c);
+        return iconButton(c, icon, description, p, p.text);
+    }
+
+    static ImageButton iconButton(Context c, int icon, int description, Palette p, int color) {
         ImageButton button = new ImageButton(c);
         button.setImageResource(icon);
-        button.setImageTintList(ColorStateList.valueOf(c.getColor(R.color.kit_text)));
+        button.setImageTintList(ColorStateList.valueOf(color));
         button.setScaleType(ImageView.ScaleType.CENTER);
         button.setPadding(0, 0, 0, 0);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(c.getColor(R.color.kit_selected)), null,
-                rounded(c, R.color.kit_accent, 24)));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(p.selected), null, filled(c, p.accent, 24)));
         button.setContentDescription(c.getText(description));
         button.setTooltipText(c.getText(description));
         return button;

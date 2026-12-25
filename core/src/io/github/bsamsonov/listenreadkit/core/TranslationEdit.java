@@ -1,0 +1,58 @@
+package io.github.bsamsonov.listenreadkit.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The text and write history of one open translation field. */
+@Internal
+public final class TranslationEdit {
+    private final String word, initial;
+    private String written;
+
+    public TranslationEdit(String tapped, WordDict.Entry selected, List<WordDict.Sense> chosen,
+            List<WordDict.Entry> dictionary, List<WordDict.Entry> own, List<WordParts.Part> parts) {
+        word = word(tapped, selected, dictionary, own);
+        List<String> texts = new ArrayList<>();
+        if (selected != null && parts.stream().noneMatch(part -> part.entry() == selected)) {
+            for (WordDict.Sense sense : chosen) texts.add(sense.translations);
+        }
+        initial = WordActions.ownTranslation(String.join("; ", texts));
+    }
+
+    private static String word(String tapped, WordDict.Entry selected, List<WordDict.Entry> dictionary,
+            List<WordDict.Entry> own) {
+        if (selected != null && own.contains(selected)) return selected.headword;
+        if (selected != null && dictionary.contains(selected)) {
+            WordDict.Entry same = CardTranslations.find(selected.headword, own);
+            if (same != null) return same.headword;
+            WordDict.Entry old = CardTranslations.find(tapped, own);
+            if (old != null && CardTranslations.find(tapped, dictionary) == null) return old.headword;
+            return selected.headword;
+        }
+        return WordActions.line(tapped);
+    }
+
+    public String word() { return word; }
+
+    public String initial() { return initial; }
+
+    public boolean isChanged(String typed) {
+        return !WordActions.ownTranslation(typed).equals(written == null ? initial : written);
+    }
+
+    public String store(String typed) {
+        String text = WordActions.ownTranslation(typed);
+        if (text.isEmpty() || !isChanged(text)) return null;
+        written = text;
+        return written;
+    }
+
+    public String written() { return written; }
+
+    public boolean corrects() { return !initial.isEmpty(); }
+
+    public String copied(String typed) {
+        String text = WordActions.ownTranslation(typed);
+        return text.isEmpty() ? word : word + " — " + text;
+    }
+}

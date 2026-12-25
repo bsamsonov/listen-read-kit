@@ -9,6 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - A note whose word was changed in the editor of Anki (`give&nbsp;up`, `don&#8217;t`) is recognized as the same word.
 - What the card says when a file or the dictionary fails is in the language of the app, without the text of the exception, and
   the log has the exception without its message.
+- The pencil in the word card opens the selected translation for editing and copying. It also lets the reader delete an own
+  translation. The card finds own translations under dictionary headwords and offers an empty field when it has no translation.
+- Done keeps the edit in the reader's dictionary. The save button sends the resulting selection to AnkiDroid or to the file.
+  Hosts should call `WordCard.onBack()` before closing the card on Back and consume the event when it returns `true`.
 
 ## 0.7.1 (2026-12-24)
 
