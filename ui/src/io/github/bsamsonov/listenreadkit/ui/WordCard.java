@@ -269,6 +269,7 @@ public final class WordCard extends LinearLayout {
         setVisibility(GONE);
 
         LinearLayout heading = new LinearLayout(activity);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
         title = text(20);
         heading.addView(title, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         pencil = Ui.iconButton(activity, R.drawable.kit_ic_edit, R.string.kit_own_edit, colors, colors.accent);
@@ -431,7 +432,7 @@ public final class WordCard extends LinearLayout {
     }
 
     private void updateDelete() {
-        deleteOwn.setVisibility(CardTranslations.find(edit.word(), ownEntries) == null ? GONE : VISIBLE);
+        deleteOwn.setVisibility(CardTranslations.find(edit.word(), ownEntries) == null ? INVISIBLE : VISIBLE);   // Copy stays in its place
     }
 
     private boolean hasEditedText() {
