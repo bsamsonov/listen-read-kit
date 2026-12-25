@@ -462,9 +462,14 @@ public final class WordCard extends LinearLayout {
         updateSave();
     }
 
-    /** While the translation is edited, only what belongs to the edit is on the screen. An empty field nobody has touched is no edit. */
+    /** An empty field nobody has touched is no edit. */
+    private boolean editing() {
+        return typing() && (editsRows || own.hasFocus() || own.length() != 0 || edit.written() != null);
+    }
+
+    /** While the translation is edited, only what belongs to the edit is on the screen. */
     private void updateActions() {
-        boolean editing = typing() && (editsRows || own.hasFocus() || own.length() != 0 || edit.written() != null);
+        boolean editing = editing();
         translationBar.setVisibility(editing ? GONE : VISIBLE);
         cardActions.setVisibility(editing ? GONE : VISIBLE);
         editActions.setVisibility(editing ? VISIBLE : GONE);
@@ -524,7 +529,9 @@ public final class WordCard extends LinearLayout {
 
     /** For the host's back button, before it closes the card: leaves the field and returns true if there is something to return to. */
     public boolean onBack() {
-        return isOpen() && typing() && (editsRows || edit.written() != null || !ownText().isEmpty()) && leaveField();
+        if (!isOpen() || !editing()) return false;
+        leaveField();
+        return true;
     }
 
     /** The card becomes what it was before the edit; Done, Back and the other ways out keep what was typed. */
@@ -558,13 +565,14 @@ public final class WordCard extends LinearLayout {
         });
     }
 
-    private boolean leaveField() {
-        if (!typing()) return false;
+    private void leaveField() {
+        if (!typing()) return;
         storeOwnTranslation();
         WordDict.Entry written = edit.written() == null ? null : CardTranslations.find(edit.word(), ownEntries);
         if (written == null && !editsRows) {
+            own.setText("");   // only spaces are no translation
             hideKeyboard();
-            return false;
+            return;
         }
         closeField();
         if (written == null) {
@@ -578,7 +586,6 @@ public final class WordCard extends LinearLayout {
             View row = rows.get(written.senses.get(0));
             afterLayout(() -> reveal(row));
         }
-        return true;
     }
 
     private static void reveal(View row) {
