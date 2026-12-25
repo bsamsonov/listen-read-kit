@@ -10,6 +10,7 @@
     <string name="kit_not_in_dict">Нет в словаре</string>
     <string name="kit_own_translation">Свой перевод</string>
     <string name="kit_own_edit">Изменить перевод</string>
+    <string name="kit_own_done">Готово</string>
     <string name="kit_own_delete">Удалить</string>
     <string name="kit_own_delete_title">Удалить свой перевод?</string>
     <string name="kit_own_anki_unchanged">Карточка, уже добавленная в Anki, останется прежней.</string>

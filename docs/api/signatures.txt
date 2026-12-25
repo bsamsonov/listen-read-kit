@@ -382,6 +382,7 @@ resources
     string kit_own_anki_unchanged
     string kit_own_delete
     string kit_own_delete_title
+    string kit_own_done
     string kit_own_duplicate
     string kit_own_edit
     string kit_own_translation

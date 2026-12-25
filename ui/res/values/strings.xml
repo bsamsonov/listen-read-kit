@@ -11,6 +11,7 @@
     <string name="kit_not_in_dict">Not in the dictionary</string>
     <string name="kit_own_translation">Own translation</string>
     <string name="kit_own_edit">Edit translation</string>
+    <string name="kit_own_done">Done</string>
     <string name="kit_own_delete">Delete</string>
     <string name="kit_own_delete_title">Delete your translation?</string>
     <string name="kit_own_anki_unchanged">A card already in Anki stays as it is.</string>

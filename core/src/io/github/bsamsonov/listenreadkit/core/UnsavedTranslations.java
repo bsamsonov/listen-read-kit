@@ -13,6 +13,7 @@ import java.util.Objects;
  */
 @Internal
 public final class UnsavedTranslations {
+    /** Without a translation: the record is to be removed from the file. */
     private record Typed(String word, String lang, String translation) {
         /** The comparison of the file: with another one an older text could come back over a newer. */
         boolean is(String otherWord, String otherLang) {
@@ -44,25 +45,38 @@ public final class UnsavedTranslations {
 
     private static Stored store(OwnTranslations own, Typed typed, LocalDate changed) throws IOException {
         boolean known = own.find(typed.word, typed.lang) != null;
+        if (typed.translation == null) {
+            own.remove(typed.word, typed.lang);
+            return new Stored(known, false);
+        }
         boolean replaced = own.put(typed.word, typed.lang, typed.translation, changed);
         return new Stored(replaced || !known, replaced);
     }
 
     /**
-     * Takes back an edit which has been written: {@code before} is the record it replaced, null if there was none. Returns whether
-     * the file has changed.
+     * Takes back an edit which has been written: {@code written} is its text, {@code before} the record it replaced, null if there
+     * was none. A later edit, of another card, stays. Returns whether the file has changed.
      */
-    public synchronized boolean restore(OwnTranslations own, String word, String lang, WordDict.Entry before, LocalDate changed)
-            throws IOException {
-        if (before == null) {
-            kept.removeIf(t -> t.is(word, lang));   // even if the file fails again: the edit would be written later
-            boolean written = own.find(word, lang) != null;
-            remove(own, word, lang);
-            return written;
+    public synchronized boolean restore(OwnTranslations own, String word, String lang, String written, WordDict.Entry before,
+            LocalDate changed) throws IOException {
+        boolean waiting = kept.removeIf(t -> t.is(word, lang) && written.equals(t.translation));
+        try {
+            WordDict.Entry now = find(own, word, lang);
+            if (now == null || !written.equals(joined(now))) return false;
+            if (before == null) own.remove(word, lang);
+            else own.restore(before, lang, changed);
+            return true;
+        } catch (IOException | RuntimeException e) {
+            // An edit that was waiting has not reached the file, and what is there needs no change
+            if (!waiting) kept.add(new Typed(word, lang, before == null ? null : joined(before)));
+            throw e;
         }
+    }
+
+    private static String joined(WordDict.Entry record) {
         List<String> texts = new ArrayList<>();
-        for (WordDict.Sense sense : before.senses) texts.add(sense.translations);
-        return put(own, word, lang, String.join("; ", texts), changed).changed();
+        for (WordDict.Sense sense : record.senses) texts.add(sense.translations);
+        return WordActions.ownTranslation(String.join("; ", texts));
     }
 
     /** Writes what is kept, if that is possible now. Returns whether the file has changed. */
@@ -82,7 +96,8 @@ public final class UnsavedTranslations {
     /** What the reader typed last: kept here or in the file. */
     public synchronized WordDict.Entry find(OwnTranslations own, String word, String lang) throws IOException {
         for (Typed t : kept) {
-            if (t.is(word, lang)) return new WordDict.Entry(WordActions.line(t.word), List.of(new WordDict.Sense("", "", t.translation)));
+            if (!t.is(word, lang)) continue;
+            return t.translation == null ? null : new WordDict.Entry(WordActions.line(t.word), List.of(new WordDict.Sense("", "", t.translation)));
         }
         return own.find(word, lang);
     }

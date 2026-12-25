@@ -51,6 +51,18 @@ public final class OwnTranslations {
         }
     }
 
+    /** Puts back a record as {@link #find} gave it, with its word and all its rows. */
+    void restore(WordDict.Entry record, String lang, LocalDate changed) throws IOException {
+        synchronized (OwnTranslations.class) {
+            byte[] bytes = bytes();
+            List<String> lines = new ArrayList<>();
+            for (WordDict.Sense sense : record.senses) {
+                lines.add(String.join("\t", record.headword, lang, sense.pos, sense.translations, changed.toString()));
+            }
+            rewrite(bytes, matching(bytes, record.headword, lang), String.join("\n", lines));
+        }
+    }
+
     public void remove(String word, String lang) throws IOException {
         synchronized (OwnTranslations.class) {
             byte[] bytes = bytes();

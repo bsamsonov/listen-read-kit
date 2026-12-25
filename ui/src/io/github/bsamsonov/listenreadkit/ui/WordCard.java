@@ -194,14 +194,14 @@ public final class WordCard extends LinearLayout {
     public final LinearLayout buttons;
     private final TextView title;
     private final ImageButton pencil;
-    /** In the place of the pencil while the translation is edited. */
-    private final Button cancelEdit;
     private final LinearLayout senses;
     private final ScrollView scroll;
     private final Button add;
     private final Button translateWord;
     /** The row of the translate buttons. */
     private final View translationBar;
+    /** To save the word and to close the card; while the translation is edited, Cancel and Done are here instead. */
+    private final View cardActions, editActions;
     private final EditText own;
     private final FrameLayout ownRow;
     private final ImageButton clearOwn;
@@ -283,13 +283,6 @@ public final class WordCard extends LinearLayout {
         LayoutParams icon = new LayoutParams(dp(48), dp(48));
         icon.gravity = Gravity.TOP;
         heading.addView(pencil, icon);
-        cancelEdit = ownButton(R.string.kit_dict_cancel, this::cancelEdit);
-        cancelEdit.setPadding(dp(20), 0, dp(20), 0);
-        cancelEdit.setVisibility(GONE);
-        LayoutParams cancel = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cancel.gravity = Gravity.TOP;
-        cancel.setMargins(dp(8), 0, dp(12), 0);
-        heading.addView(cancelEdit, cancel);
         addView(heading);
 
         own = ownField();
@@ -368,6 +361,25 @@ public final class WordCard extends LinearLayout {
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
         actions.addView(close, new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 1 : 2));
         buttons.addView(actions, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+        cardActions = actions;
+
+        LinearLayout editing = new LinearLayout(activity);
+        LayoutParams left = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        left.setMarginEnd(dp(12));
+        editing.addView(editButton(R.string.kit_dict_cancel, false, this::cancelEdit), left);
+        editing.addView(editButton(R.string.kit_own_done, true, this::leaveField),
+                new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        editing.setVisibility(GONE);
+        buttons.addView(editing, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
+        editActions = editing;
+    }
+
+    private Button editButton(int label, boolean main, Runnable action) {
+        Button b = Ui.bigButton(activity, main, colors);
+        b.setText(label);
+        fitOneLine(b);
+        b.setOnClickListener(v -> { Ui.buzz(v); action.run(); });
+        return b;
     }
 
     /** With a large system font the label becomes smaller; it does not lose its second word. */
@@ -388,7 +400,7 @@ public final class WordCard extends LinearLayout {
         field.setMaxLines(3);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setOnFocusChangeListener((v, focused) -> {
-            updateCancel();
+            updateActions();
             requestLayout();
         });
         field.setOnEditorActionListener((v, action, event) -> {
@@ -445,14 +457,16 @@ public final class WordCard extends LinearLayout {
     private void ownChanged() {
         if (!typing()) return;
         clearOwn.setVisibility(own.length() == 0 ? GONE : VISIBLE);
-        updateCancel();
+        updateActions();
         updateSave();
     }
 
-    /** Next to an empty field which nobody has touched there is nothing to cancel. */
-    private void updateCancel() {
-        boolean visible = typing() && (editsRows || own.hasFocus() || own.length() != 0 || edit.written() != null);
-        cancelEdit.setVisibility(visible ? VISIBLE : GONE);
+    /** While the translation is edited, only what belongs to the edit is on the screen. An empty field nobody has touched is no edit. */
+    private void updateActions() {
+        boolean editing = typing() && (editsRows || own.hasFocus() || own.length() != 0 || edit.written() != null);
+        translationBar.setVisibility(editing ? GONE : VISIBLE);
+        cardActions.setVisibility(editing ? GONE : VISIBLE);
+        editActions.setVisibility(editing ? VISIBLE : GONE);
     }
 
     private void updateDelete() {
@@ -526,7 +540,7 @@ public final class WordCard extends LinearLayout {
 
     /** The app has been left during the edit, and the text is already in the file. */
     private void takeBackWritten() {
-        String word = edit.word(), target = lang;
+        String word = edit.word(), written = edit.written(), target = lang;
         WordDict.Entry before = ownBeforeEdit;
         forgetOwn(CardTranslations.find(word, ownEntries));
         if (before != null) {
@@ -536,7 +550,7 @@ public final class WordCard extends LinearLayout {
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
             try {
-                if (UNSAVED.restore(new OwnTranslations(ownFile(app)), word, target, before, LocalDate.now())) exportOwn(app);
+                if (UNSAVED.restore(new OwnTranslations(ownFile(app)), word, target, written, before, LocalDate.now())) exportOwn(app);
             } catch (IOException | RuntimeException e) {
                 ownFailed(app, e);
             }
@@ -595,9 +609,8 @@ public final class WordCard extends LinearLayout {
         own.setText("");
         ownActions.setVisibility(GONE);
         senses.setVisibility(VISIBLE);
-        translationBar.setVisibility(VISIBLE);
         updatePencil();
-        updateCancel();
+        updateActions();
         add.setEnabled(saveBeforeEdit);
         updateSave();
     }
@@ -611,14 +624,11 @@ public final class WordCard extends LinearLayout {
 
     /**
      * For the host's layout, before it measures: {@code low} says that little height is left, as with the keyboard
-     * on the screen. While the translation field has focus the card then does without the translate buttons, and true
+     * on the screen. While the translation field has focus, true
      * is returned: the host should give the card the room of everything above it.
      */
     public boolean setLowRoom(boolean low) {
-        boolean wanted = low && isOpen() && typing() && own.hasFocus();
-        int visibility = wanted ? GONE : VISIBLE;
-        if (translationBar.getVisibility() != visibility) translationBar.setVisibility(visibility);
-        return wanted;
+        return low && isOpen() && typing() && own.hasFocus();
     }
 
     /** Filled when the dictionary has nothing. A filled save button turns pale then: one of the two at a time. */
