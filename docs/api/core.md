@@ -15,7 +15,6 @@ Add `core/src` to the source paths of the build, see [Using the kit](../../READM
 | `BookList`, `BookList.Sort` | Search and sort orders of a list of books |
 | `Card` | One vocabulary card |
 | `AnkiResult` | What happened when a card was sent to AnkiDroid |
-| `WordTransfer` | Sends the saved words to AnkiDroid |
 | `TargetLang` | Names of decks, note types and preference keys for a translation language |
 | `SettingsSections` | The sections shown by the settings screen |
 
@@ -277,18 +276,6 @@ static String report(AnkiResult result) {
 }
 ```
 
-## `WordTransfer`
-
-`WordTransfer.toAnki(File words, Function<Card, AnkiResult> add)` reads `words.tsv` and calls `add` for each word with a translation.
-It blocks, so call it on a background thread; `add` usually calls `AnkiDroid.add`. A missing file has no words, a failure to read
-it throws `IOException`. It returns `Counts`:
-
-| Component | Meaning |
-|---|---|
-| `added()`, `duplicates()` | Answers `ADDED` and `DUPLICATE` |
-| `skipped()` | Words without a translation and lines which cannot be read |
-| `stopped()` | `true` if `add` gave any other answer: the rest was not tried, since it would fail the same way |
-
 ## `TargetLang`
 
 Static helpers for the language of the translations. A language is a code such as `ru`, `de` or `uk`.
@@ -336,7 +323,7 @@ Returned by `sections()` of a `ui.SettingsActivity` subclass to say which sectio
 | `APPEARANCE` | Theme and text size |
 | `CUSTOM` | Whatever the subclass adds in `addCustomSection` |
 | `TRANSLATOR` | Translation settings, see [when it is hidden](../../README.md#translation-buttons-and-missing-entries) |
-| `ANKI` | AnkiDroid and saved words |
+| `ANKI` | AnkiDroid: the deck, or a row which offers to install it |
 
 `example/src/com/example/reader/SettingsActivity.java` enables three of them:
 

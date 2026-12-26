@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.13.0
+git -C kit checkout v0.14.0
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.13.0   # the version you need
+git -C kit checkout v0.14.0   # the version you need
 git add kit
 ```
 
@@ -87,14 +87,14 @@ screen in the app manifest:
 
 The Translation section of settings then has a language row for choosing, downloading, updating and
 deleting dictionaries. Without the catalog the kit uses Russian only. Each language has its own
-Anki deck and note type, and transfer from the words file uses the language of each saved word.
+Anki deck and note type.
 
 ## Translation buttons and missing entries
 
 With the three-argument `WordCard(Activity, Runnable, Config)` constructor, dictionary entries are shown
 with their selectable senses. If a word is absent, the card immediately shows "Not in the dictionary"
-after the offline lookup, with the parts of the word if it has any (`shirt` and `-less` for `shirtless`), highlights **Translate word**, and allows saving to the words file with an
-empty translation. An unknown phrase cannot be saved until it has a translation. **Translate word**,
+after the offline lookup, with the parts of the word if it has any (`shirt` and `-less` for `shirtless`), and highlights
+**Translate word**. A word or a phrase can be saved once it has a translation, chosen on the card or typed. **Translate word**,
 **Translate phrase** and **Translate sentence** open the Google Translate app, or its website if the
 app is unavailable. External translations do not populate the card.
 
@@ -109,6 +109,9 @@ block, which ChatGPT shows with a button to copy it.
 
 ## Connecting the word card
 
+The card saves words to AnkiDroid only. Without AnkiDroid it has no button to save, and the close button takes the full
+width. With AnkiDroid the button is disabled until there is a translation to send.
+
 [`example/`](example) is the smallest app with the card and the settings screen: a manifest, a reading
 activity and a settings activity. `bash test.sh` builds it with [`example/build.sh`](example/build.sh).
 
@@ -117,12 +120,12 @@ activity and a settings activity. `bash test.sh` builds it with [`example/build.
 | Build the configuration with `WordCard.Config.builder()`, every value set but the optional `ownExportName` | `build()` throws `IllegalStateException` |
 | Put the card into the layout, and `card.buttons` (height `WRAP_CONTENT`) at the bottom of the screen | No save, close or translate buttons |
 | Forward `onStart()`, `onStop()`, `onDestroy()` | A translation source is not resumed, closed or destroyed, lookups are not cancelled |
-| Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not saved after the answer to the AnkiDroid question |
+| Forward `onRequestPermissionsResult(requestCode)`; the card takes only `REQ_ANKI` | The word is not sent after the answer to the AnkiDroid question |
 | On Back call `card.onBack()` and close an open card only when it returns `false` | Back leaves the screen, or closes the card while the reader edits a translation |
 | Set `android:windowSoftInputMode="adjustResize"` and call `setLowRoom` from the layout, see [The keyboard](docs/api/ui.md#the-keyboard) | While a translation is typed, little of the card is seen on a small screen |
 | Use a platform theme such as `@android:style/Theme.DeviceDefault.DayNight` | Dialogs and text fields do not match the day or night colors of the kit |
-| Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | Words go to the file only |
-| Declare `<queries>` with the provider `com.ichi2.anki.flashcards` | On Android 11 and later AnkiDroid is not seen: words go to the file only |
+| Declare `com.ichi2.anki.permission.READ_WRITE_DATABASE` | No word is saved: the card says that it has no access to AnkiDroid |
+| Declare `<queries>` with the provider `com.ichi2.anki.flashcards` | On Android 11 and later AnkiDroid is not seen: the card has no button to save, the settings offer to install AnkiDroid |
 | Declare `android.permission.INTERNET` | Dictionaries of other languages cannot be downloaded, `MyMemorySource` gives nothing |
 | Declare `ui.LanguageActivity` | The language row of the settings crashes the app |
 | Package `assets/dict.tsv` (see Dictionary) | The card shows an error instead of senses |
@@ -155,17 +158,13 @@ The preferences file `settings` (`WordCard.PREFS`):
 The preferences file `listen_read_kit_anki` has a key `unfinished_note_type_<id>` for each note type whose
 templates could not be written. It is there only until they are.
 
-`words.tsv` in the external files directory of the app is UTF-8, separated by tabs, with the header
-`word ipa translation example source added status`. A row for Russian has these seven columns; a row for
-another language has an eighth, the language code. Tabs and line breaks inside a value become spaces, `added`
-is a date as `2026-01-31`, `status` is written as `new`. A duplicate is the same word, ignoring case,
-the kind of apostrophe and extra spaces, in the same language: its row is not added again, an empty translation
-is filled in, another one is left as it is.
-Rows with other numbers of columns are not read, so columns cannot be added or moved.
+`own_translations.tsv` in the external files directory of the app holds the translations the reader has typed, see
+[OwnTranslations](docs/api/core.md#owntranslations). With `ownExportName` in the configuration it is copied to Downloads
+under that name after each change, and the earlier copies made by this installation of the app (also `name (1).tsv`) are
+removed. Copies that were renamed or moved, and those of an earlier installation, are left.
 
-After each save the file is copied to Downloads under the export name of the configuration, and the
-earlier copies made by this installation of the app (also `name (1).tsv`) are removed. Copies that were renamed
-or moved, and those of an earlier installation, are left.
+Saved words are in AnkiDroid only. Versions before 0.14.0 also wrote them to `words.tsv` in the same directory and copied
+it to Downloads; the kit no longer reads, writes or removes these files.
 
 The no-backup directory of the app holds `dict.tsv`, unpacked from the assets, and the downloaded dictionaries:
 `dicts/en-<lang>.tsv` with `dicts/en-<lang>.info`. They can be made again and are not part of a backup.
@@ -189,10 +188,10 @@ git -C kit diff <old tag> <new tag> -- docs/api/signatures.txt   # versions afte
 
 Classes marked `@Internal` are public only because another module of the kit uses them. They may change or go in any version:
 
-- `core`: `AnkiFormat`, `CardTranslations`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
+- `core`: `AnkiButton`, `AnkiFormat`, `CardTranslations`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
   `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `OnlineAnswers`, `OnlineVariants`, `Progress`, `Retry`,
   `SaveTrouble`, `SenseGroups`, `SenseHint`, `TextSize`, `Trace`, `TranslationEdit`, `UnsavedTranslations`, `Whitespace`,
-  `WordActions`, `WordParts`, `WordsTsv`.
+  `WordActions`, `WordParts`.
 
 `python3 kit/tools/check_app.py app/src` fails if your app uses one of these classes, or does not forward to the word card what
 [the card has to know of](#connecting-the-word-card). Run it in the tests of the app, with all its source folders: the compiler

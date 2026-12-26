@@ -88,11 +88,6 @@ public static final class io.github.bsamsonov.listenreadkit.core.WordDict.Sense
     public final String translations
     public Sense(String, String, String)
 
-public final class io.github.bsamsonov.listenreadkit.core.WordTransfer
-    public static io.github.bsamsonov.listenreadkit.core.WordTransfer.Counts toAnki(java.io.File, java.util.function.Function<io.github.bsamsonov.listenreadkit.core.Card, io.github.bsamsonov.listenreadkit.core.AnkiResult>) throws java.io.IOException
-
-public record io.github.bsamsonov.listenreadkit.core.WordTransfer.Counts(int added, int duplicates, int skipped, boolean stopped)
-
 public final class io.github.bsamsonov.listenreadkit.core.Words
     public static final java.util.regex.Pattern ABBREVIATION
     public final int end
@@ -197,10 +192,7 @@ public abstract class io.github.bsamsonov.listenreadkit.ui.SettingsActivity exte
     protected void addFooter(android.widget.LinearLayout)
     protected void onCreate(android.os.Bundle)
     protected void onPause()
-    public void onRequestPermissionsResult(int, String[], int[])
     protected void onResume()
-    public Object onRetainNonConfigurationInstance()
-    protected void onSaveInstanceState(android.os.Bundle)
     protected void sectionHeading(android.widget.LinearLayout, int)
     protected abstract io.github.bsamsonov.listenreadkit.core.SettingsSections sections()
     protected abstract void setTextSizeSp(float)
@@ -293,13 +285,11 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public static java.io.File ownFile(android.content.Context)
     public static void prepare(android.content.Context)
     public boolean setLowRoom(boolean)
-    public static java.io.File wordsFile(android.content.Context)
 
 public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config
     public static io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder builder()
     public int closeLabel()
     public String defaultDeck()
-    public String exportName()
     public String modelName()
     public String modelName(String)
     public String ownExportName()
@@ -310,7 +300,6 @@ public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config.B
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config build()
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder closeLabel(int)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder defaultDeck(String)
-    public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder exportName(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelName(String)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder modelNames(java.util.function.UnaryOperator<String>)
     public io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder ownExportName(String)
@@ -358,8 +347,6 @@ resources
     string kit_dict_unread
     string kit_dict_update
     string kit_duplicate
-    string kit_file_other
-    string kit_file_same
     string kit_file_trouble
     string kit_font_larger
     string kit_font_sample
@@ -379,14 +366,11 @@ resources
     string kit_no_chatgpt
     string kit_no_permission
     string kit_no_space
-    string kit_no_translation
     string kit_no_translator
-    string kit_not_in_anki
+    string kit_not_added
     string kit_not_in_dict
     string kit_not_saved
     string kit_note_type_changed
-    string kit_only_file
-    string kit_only_file_inside
     string kit_own_anki_unchanged
     string kit_own_delete
     string kit_own_delete_title
@@ -398,20 +382,14 @@ resources
     string kit_select_phrase_hint
     string kit_settings
     string kit_settings_anki
-    string kit_settings_anki_no_access
     string kit_settings_appearance
     string kit_settings_deck
     string kit_settings_deck_required
+    string kit_settings_install_anki
+    string kit_settings_install_anki_about
     string kit_settings_language
     string kit_settings_theme
-    string kit_settings_transfer
-    string kit_settings_transfer_about
-    string kit_settings_transfer_failed
-    string kit_settings_transfer_result
-    string kit_settings_transfer_stopped
     string kit_settings_translation
-    string kit_settings_word_count
-    string kit_settings_word_count_failed
     string kit_sort
     string kit_sort_added
     string kit_sort_author
@@ -423,7 +401,6 @@ resources
     string kit_theme_night
     string kit_theme_system
     string kit_to_anki
-    string kit_to_file
     string kit_translate_phrase
     string kit_translate_sentence
     string kit_translate_word

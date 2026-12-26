@@ -12,8 +12,8 @@ bash example/build.sh
 adb install build/example/app.apk
 ```
 
-The first build downloads the dictionary, 20 MB. Tap a word: the card shows its senses, and the save button writes it to
-`words.tsv`, or to AnkiDroid when that is installed.
+The first build downloads the dictionary, 20 MB. Tap a word: the card shows its senses. With AnkiDroid installed, **To Anki**
+sends the word there; without it the card has no button to save.
 
 ## 2. Make it your app
 
@@ -28,8 +28,8 @@ KIT=../kit OUT=build bash app/build.sh
 `KIT` and `OUT` are paths from `app/`. Write them into your copy of the script, change the package in
 `app/AndroidManifest.xml` and in the sources, and add `app/build/` to `.gitignore`.
 
-Before the first word is saved, choose the values of `WordCard.Config` in `ReadingActivity`: the Anki deck, the note type and the
-file name. [They should not change later](../README.md#data-the-kit-keeps).
+Before the first word is saved, choose the values of `WordCard.Config` in `ReadingActivity`: the Anki deck and the note type.
+[They should not change later](../README.md#data-the-kit-keeps).
 
 ## 3. Open a book
 

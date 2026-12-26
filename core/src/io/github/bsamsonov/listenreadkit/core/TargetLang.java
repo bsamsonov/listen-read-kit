@@ -29,7 +29,7 @@ public final class TargetLang {
         return isBuiltIn(lang) ? base : base + " (" + english(lang) + ")";
     }
 
-    /** Reads a deck from a snapshot of the settings, which can be used for a whole Anki transfer. */
+    /** Reads a deck from a snapshot of the settings. */
     public static String deck(Map<String, ?> settings, String base, String lang) {
         Object name = settings.get(deckKey(lang));
         return name == null ? defaultDeck(base, lang) : (String) name;

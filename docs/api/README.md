@@ -5,7 +5,7 @@ The [main README](../../README.md) covers the build, the dictionary and what a h
 
 | File | Module | Contents | Android | Depends on |
 |---|---|---|---|---|
-| [core.md](core.md) | `core` | Word and phrase selection, base forms, dictionary, cards, words file, shared settings logic | No | nothing |
+| [core.md](core.md) | `core` | Word and phrase selection, base forms, dictionary, cards, the reader's own translations, shared settings logic | No | nothing |
 | [text.md](text.md) | `text` | EPUB, FB2, HTML and TXT books and their table of contents | No | `core` |
 | [anki.md](anki.md) | `anki` | Cards in AnkiDroid | Yes | `core` |
 | [ui.md](ui.md) | `ui` | Word card, settings, translation extension, themes | Yes | `core`, `anki` |

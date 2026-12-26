@@ -45,10 +45,9 @@ colors it has; create a new card to show the new theme.
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
 | `onDestroy()` | Stores the typed translation, dismisses the delete dialog, cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
-| `onRequestPermissionsResult(int)` | Saves the waiting word after the AnkiDroid question. Other request codes are ignored |
+| `onRequestPermissionsResult(int)` | Sends the waiting word to AnkiDroid after the permission question. Other request codes are ignored |
 | `prepare(Context)` | Static. Unpacks the dictionary in the background. Pass the application context |
-| `wordsFile(Context)` | Static. The file `words.tsv` in the external files directory |
-| `ownFile(Context)` | Static. The file `own_translations.tsv` in the same directory |
+| `ownFile(Context)` | Static. The file `own_translations.tsv` in the external files directory |
 | `deckKey(Context)` | Static. The preferences key of the deck for the current translation language |
 | `REQ_ANKI` | The request code of the AnkiDroid permission. Keep it free in the activity |
 | `PREFS`, `PREF_DECK` | The preferences file of the kit and the deck key of Russian. For the current language use `deckKey` |
@@ -98,27 +97,29 @@ Call `WordCard.onBack()` before closing the card on Back. When it returns `true`
    and of the first entry appear at the top. Others appear above their dictionary entry. The first own translation at the top
    is selected if present, or the first sense of the first dictionary entry. A tap chooses or unchooses a sense. Senses of one
    headword can be combined. Choosing a different headword starts the choice over.
-3. If there are no entries, the card asks the source, if available. During the lookup, a single word can already be saved to the
-   file without a translation. When translations or parts of the word are shown, the title has a pencil that opens the field
-   with the selected translation. A selected part opens an empty field. If there is nothing to show, an empty field appears
+3. If there are no entries, the card asks the source, if available. When translations or parts of the word are shown, the title has a
+   pencil that opens the field with the selected translation. A selected part opens an empty field. If there is nothing to show, an empty field appears
    without opening the keyboard.
-4. The save button reads "To Anki" or "To file". The saved translation is the chosen senses in the order of tapping, joined with `; `.
-   The saved word is the headword of the chosen senses, or the selected text when there is no entry.
-5. A word is written to `words.tsv` first, then copied to Downloads, then added to AnkiDroid. A word without a translation,
-   or without AnkiDroid or its permission, stays in the file. The result is shown in the title of the card.
+4. The save button reads "To Anki". Without AnkiDroid it is not there, and the close button takes the full width. With
+   AnkiDroid it is disabled until a translation is chosen on the card or typed in the field. The saved translation is the chosen
+   senses in the order of tapping, joined with `; `. The saved word is the headword of the chosen senses, or the selected text
+   when there is no entry.
+5. The word is sent to AnkiDroid and kept nowhere else. The result is shown in the title of the card. After the word was added,
+   or was there already, the button stays disabled until the choice of translations changes. After a refused permission or an
+   error it is enabled again, so the reader can send the word once more.
 
-The first save with AnkiDroid and no permission asks for it. The card asks once per card object;
-after a refusal words go to the file.
+A tap without the AnkiDroid permission asks for it, and the word is sent after the answer. After a refusal the card says
+"Not added: no access to AnkiDroid"; the next tap asks again, as far as Android still shows the question.
 
 Copy puts the word and the field's text on the clipboard. Delete is available for an existing own translation and asks for
 confirmation. Done and Back keep a changed translation in `own_translations.tsv` and select it on the card. Closing or replacing
 the card keeps the edit too. Stopping the activity stores changed text and leaves the field open. An empty field leaves the
 earlier translation intact. While the translation is edited, the card has only Cancel and Done below. Cancel brings the card and `own_translations.tsv` back to
 what they were before the edit, even if the activity was stopped during it. The word is saved from the card, after the edit.
-Editing or deleting a translation leaves existing notes and saved words intact.
+Editing or deleting a translation leaves existing notes intact.
 
 If the dictionary cannot be opened, the card shows the exception message. The reader's own entry is still available
-when present. Otherwise the card offers the empty translation field and, for a single word, saving to the file.
+when present. Otherwise the card offers the empty translation field; what is typed there can be sent to AnkiDroid.
 The source is not asked in this case.
 
 The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app
@@ -127,9 +128,9 @@ or website. The ChatGPT button does not use the source.
 ### Contracts
 
 - Call all instance methods on the main thread. This includes `open`.
-- `prepare`, `wordsFile`, `ownFile` and `deckKey` currently work from any thread. The file accessors and `deckKey` may touch the disk.
+- `prepare`, `ownFile` and `deckKey` currently work from any thread. `ownFile` and `deckKey` may touch the disk.
 - One background thread, shared by all cards of the process, unpacks and searches the dictionary and reads and writes
-  the reader's dictionary. A second one saves words and exports copies to Downloads, in order.
+  the reader's dictionary. A second one sends words to AnkiDroid and writes the copies in Downloads, in order.
 - A save that has started goes on after the card is closed or destroyed. Only its message is dropped.
 - The card does not keep its state. A recreated activity has a closed card.
 - Saving needs no storage permission. Data files are described in [Data the kit keeps](../../README.md#data-the-kit-keeps).
@@ -145,12 +146,11 @@ naming the first required value that is not set. Empty strings are not rejected.
 | `modelName` | `modelName()` | The Anki note type. Other languages add their name |
 | `modelNames` (optional) | `modelName(String lang)` | A function from the code of a language to its note type, for an app whose readers have note types with other names already. It wins over `modelName`; null means the usual name. Two languages must not share a name. It is called on worker threads, perhaps two at once: give a function without state that does not throw |
 | `tags` | `tags()` | Anki tags, separated by spaces |
-| `exportName` | `exportName()` | File name of the copy of `words.tsv` in Downloads. It is created as `text/tab-separated-values`, so end it with `.tsv` |
-| `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. Default `null` means no copy |
+| `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. It is created as `text/tab-separated-values`, so end it with `.tsv`. Default `null` means no copy |
 | `closeLabel` | `closeLabel()` | String resource of the close button of the card |
 | `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; when neither the dictionary nor the source has a translation, only the translate button is filled. Default `false`: the close button is the filled and wide one |
 
-Do not rename `defaultDeck`, `modelName` or `exportName` between versions of your app without need:
+Do not rename `defaultDeck`, `modelName` or `ownExportName` between versions of your app without need:
 [earlier notes and copies stay behind](../../README.md#data-the-kit-keeps). The example configuration is in
 [ReadingActivity](../../example/src/com/example/reader/ReadingActivity.java).
 
@@ -170,7 +170,7 @@ See [Translation extension](../../README.md#translation-extension) for the overv
 |---|---|
 | `Request` | `text()` the word, phrase or sentence; `sentence()` the whole sentence; `lang()` the code of the translation language, such as `ru` or `de`; `kind()`. `onlineText()` is what may be sent to an online service from `lookup`: the word in small letters or the phrase, without the sentence; `null` for a name, a number, a sentence and a text which is too long |
 | `Kind` | `WORD`, `PHRASE`, `SENTENCE` |
-| `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none; `doubtful()` for translations nobody has checked: the card chooses none, and the word can be saved without them |
+| `Result` | `entry()` senses in display order; `attribution()` a label under them, `null` for none; `doubtful()` for translations nobody has checked: the card chooses none, the reader taps one to choose it |
 | `Lookup` | `cancel()` an action, not `null`; `loadingMessage()` shown in the card, may be `null` |
 
 How the card treats your answers:
@@ -308,17 +308,15 @@ The sections of the kit:
 
 - **Appearance**: the theme dialog, the text size buttons and a sample sentence.
 - **Translation**: a language row when `assets/dicts.tsv` is packaged, then your controls. Without both, nothing is shown.
-- **Anki**: the deck of the current language, the number of words in `words.tsv` and the transfer of these words to AnkiDroid.
-  The transfer button is hidden without AnkiDroid. Words without a translation are skipped.
+- **Anki**: with AnkiDroid, the row "Deck" with the deck of the current language. Without it, the row "Save words to Anki",
+  which opens the page of AnkiDroid in an app store, or else in a browser.
 
 ### Lifecycle and threads
 
 - All hooks are called on the main thread.
-- `onResume` refreshes the language, your translation controls, the word count and the Anki state. It reads `words.tsv` on the main thread.
-- A transfer runs on a background thread. It survives a rotation through `onRetainNonConfigurationInstance`, so do not override
-  that method. It does not survive the death of the process.
-- If you override `onResume`, `onPause`, `onSaveInstanceState` or `onRequestPermissionsResult`, call `super`.
-- The screen uses the request code `WordCard.REQ_ANKI`. Do not use it for your own requests: its answer can start a transfer.
+- `onResume` refreshes the language, your translation controls and the row of the Anki section: AnkiDroid may
+  have been installed or removed.
+- If you override `onResume` or `onPause`, call `super`.
 
 ### Example
 

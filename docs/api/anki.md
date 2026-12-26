@@ -211,11 +211,6 @@ private static String message(AnkiResult result) {
 }
 ```
 
-### Send the saved words to AnkiDroid
-
-The settings screen of `ui` has a button for it, see [SettingsActivity](ui.md#settingsactivity). For a button of your own call
-[`WordTransfer.toAnki`](core.md#wordtransfer) on a background thread with `WordCard.wordsFile(context)` and a function which adds a card.
-
 ## Internal classes
 
 The module uses `AnkiFormat`, `Retry` and `Whitespace` of `core`. They are internal, see

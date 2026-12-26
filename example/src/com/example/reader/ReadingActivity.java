@@ -27,7 +27,6 @@ public final class ReadingActivity extends ThemedActivity {
             .defaultDeck("English::Reader")
             .modelName("English Reader")
             .tags("english reader")
-            .exportName("reader_words.tsv")
             .closeLabel(android.R.string.ok)
             .build();
 

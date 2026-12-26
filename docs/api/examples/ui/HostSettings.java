@@ -19,7 +19,6 @@ public final class HostSettings extends SettingsActivity {
             .defaultDeck("English::Books")
             .modelName("English Books")
             .tags("english books")
-            .exportName("book_words.tsv")
             .closeLabel(android.R.string.ok)
             .build();
 
