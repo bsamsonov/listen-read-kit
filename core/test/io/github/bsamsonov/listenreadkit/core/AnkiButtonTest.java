@@ -32,6 +32,9 @@ final class AnkiButtonTest {
         eq(true, button.enabled(true, false, ""));
         button.sent();
         eq(true, button.enabled(true, true, "corrected"));
+        eq("give up: Not added", AnkiButton.refusal("give up", "Not added"));
+        eq("the most perfect reasoning an…: Not added",
+                AnkiButton.refusal("the most perfect reasoning and observing machine", "Not added"));
         button.available(false);
         eq(false, button.visible());
         System.out.println("AnkiButtonTest: OK");

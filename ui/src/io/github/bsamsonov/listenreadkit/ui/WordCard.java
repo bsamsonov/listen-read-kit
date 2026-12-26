@@ -222,6 +222,7 @@ public final class WordCard extends LinearLayout {
     /** The word has been saved; a late translation must not replace the card. */
     private boolean saved;
     private int saving;
+    private String savingWord;
     private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
     private String dictionaryError;
@@ -1106,6 +1107,7 @@ public final class WordCard extends LinearLayout {
         addEntry(supplementSection, result, true);
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
         senses.addView(supplementSection, topOwnCount);
+        if (chosenBefore) dropStatus();
         if (chosenBefore && !supplement.doubtful()) {
             toggle(result, result.senses.get(0));
         } else if (chosenBefore) {   // the choice is gone with the old answer
@@ -1141,10 +1143,15 @@ public final class WordCard extends LinearLayout {
         return attribution;
     }
 
-    /** A tap on a sense. "Added" was said of the earlier choice, so it goes. */
+    /** A tap on a sense. */
     private void choose(WordDict.Entry e, WordDict.Sense s) {
-        if (toAnki.isSent()) message("");
+        dropStatus();
         toggle(e, s);
+    }
+
+    /** Before another choice: "Adding" and "Added" were said of the earlier one. */
+    private void dropStatus() {
+        if (toAnki.isSent()) message("");
     }
 
     /** Senses of one headword can be combined; one of another headword starts over. */
@@ -1204,6 +1211,7 @@ public final class WordCard extends LinearLayout {
         cancelLookup();
         saved = true;
         int turn = ++saving;
+        savingWord = card.word;
         toAnki.sent();
         updateSave();
         message(activity.getString(R.string.kit_adding));
@@ -1217,7 +1225,10 @@ public final class WordCard extends LinearLayout {
             main.post(() -> {
                 // The next word is on the card now. The refused one is kept nowhere, so the reader is told all the same.
                 if (words != w || cardId != mine || saving != turn) {
-                    if (AnkiButton.refused(result)) Toast.makeText(app, card.word + ": " + text, Toast.LENGTH_LONG).show();
+                    boolean sentAgain = words == w && cardId == mine && card.word.equals(savingWord);   // that answer is told
+                    if (AnkiButton.refused(result) && !sentAgain) {
+                        Toast.makeText(app, AnkiButton.refusal(card.word, text), Toast.LENGTH_LONG).show();
+                    }
                     return;
                 }
                 boolean changed = !saved || !toAnki.isSent();

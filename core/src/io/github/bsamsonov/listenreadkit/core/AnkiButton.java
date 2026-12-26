@@ -27,6 +27,11 @@ public final class AnkiButton {
         if (refused(result)) sent = false;
     }
 
+    /** For a message without the card. Android shows two lines of it, so a long phrase must leave room for the reason. */
+    public static String refusal(String word, String reason) {
+        return (word.length() > 30 ? word.substring(0, 29) + "…" : word) + ": " + reason;
+    }
+
     /**
      * {@code chosen}: a translation is chosen on the card. {@code edited}: the text in the field for an own translation
      * differs from the card, and {@code own} is that text: it is what would be sent.

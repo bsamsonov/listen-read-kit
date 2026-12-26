@@ -131,7 +131,7 @@ or website. The ChatGPT button does not use the source.
 - `prepare`, `ownFile` and `deckKey` currently work from any thread. `ownFile` and `deckKey` may touch the disk.
 - One background thread, shared by all cards of the process, unpacks and searches the dictionary and reads and writes
   the reader's dictionary. A second one sends words to AnkiDroid and writes the copies in Downloads, in order.
-- A save that has started goes on after the card is closed or destroyed. Only its message is dropped.
+- A save that has started goes on after the card is closed or destroyed. A refusal is then told by a short message over the screen; "Added" is dropped.
 - The card does not keep its state. A recreated activity has a closed card.
 - Saving needs no storage permission. Data files are described in [Data the kit keeps](../../README.md#data-the-kit-keeps).
 
