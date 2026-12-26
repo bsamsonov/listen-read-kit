@@ -618,14 +618,17 @@ public final class WordCard extends LinearLayout {
     private void takeCopied() {
         if (askedChatGpt == 0 || !isOpen() || dictionaryPending || lookup != null || editing()) return;
         ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
-        ClipDescription about = clipboard.getPrimaryClipDescription();
-        if (about == null || !CopiedTranslation.mayBe(askedChatGpt, about.getTimestamp(), about.hasMimeType("text/*"),
-                about.getExtras() != null && about.getExtras().getBoolean(SENSITIVE))) return;
+        if (!mayBeCopied(clipboard.getPrimaryClipDescription())) return;
         ClipData clip = clipboard.getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0) return;
-        askedChatGpt = about.getTimestamp();   // another text is not read twice
+        if (clip == null || clip.getItemCount() == 0 || !mayBeCopied(clip.getDescription())) return;   // it may be another one by now
+        askedChatGpt = clip.getDescription().getTimestamp();   // another text is not read twice
         String text = CopiedTranslation.of(clip.getItemAt(0).getText(), words.word(), sentence);
         if (!text.isEmpty()) insertCopied(text);
+    }
+
+    private boolean mayBeCopied(ClipDescription about) {
+        return about != null && CopiedTranslation.mayBe(askedChatGpt, about.getTimestamp(), about.hasMimeType("text/*"),
+                about.getExtras() != null && about.getExtras().getBoolean(SENSITIVE));
     }
 
     /** As if the reader had typed it into the field. */
@@ -655,8 +658,8 @@ public final class WordCard extends LinearLayout {
         startOver();
         pendingSupplement = supplement;
         show(dictionaryEntries, dictionaryError, true, null);
-        if (undone.chosen().isEmpty() || !rows.keySet().containsAll(undone.chosen())) return;
-        chosen.clear();
+        if (!rows.keySet().containsAll(undone.chosen())) return;   // an answer from the network is shown anew
+        for (WordDict.Sense sense : List.copyOf(chosen)) toggle(entry, sense);
         for (WordDict.Sense sense : undone.chosen()) toggle(undone.entry(), sense);
     }
 
@@ -853,11 +856,13 @@ public final class WordCard extends LinearLayout {
                 if (answered != null && !answered.equals(lang)) {
                     closeTranslation();
                     pendingSupplement = null;
+                    askedChatGpt = 0;   // about the other language
                     lang = answered;
                 }
                 ownEntries.addAll(ownFound);
                 parts = splitFound;
                 show(found, failed, true, null);
+                takeCopied();   // the reader may be back already
             });
         });
     }
@@ -1138,6 +1143,7 @@ public final class WordCard extends LinearLayout {
             if (hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
             else if (hasEntry(result)) showTranslation(result);
             else showNotFound(null, null);
+            takeCopied();
         });
         if (mine != lookupId) return;   // a cached answer may already have arrived
         if (started == null) {
