@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.13.0
+git -C kit checkout v0.13.1
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.13.0   # the version you need
+git -C kit checkout v0.13.1   # the version you need
 git add kit
 ```
 
@@ -104,8 +104,8 @@ and the additional controls of `translationSettings()`. Without both the section
 
 `WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
 ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
-device, and only on the user's tap. The question ends with a request for the short translation alone in a code
-block, which ChatGPT shows with a button to copy it.
+device, and only on the user's tap. The question ends with a request for up to four main translations in a code
+block, the one that fits the sentence first; ChatGPT shows such a block with a button to copy it.
 
 ## Connecting the word card
 

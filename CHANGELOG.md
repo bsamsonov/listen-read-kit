@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.13.1 (2026-12-26)
+
+- The question of the word card to ChatGPT asks for up to four main translations to copy, the one that fits the sentence first, instead of one:
+  a single word was right for the sentence but did not give the whole meaning.
+
+### What an app has to do
+
+- Nothing.
+
 ## 0.13.0 (2026-12-26)
 
 - `WordCard.setInsertsCopied` is removed, and with it the translation from ChatGPT that came to the card by itself. The card never looks at the

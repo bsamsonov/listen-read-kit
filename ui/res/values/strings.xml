@@ -6,7 +6,7 @@
     <string name="kit_translate_phrase">Translate phrase</string>
     <string name="kit_translate_sentence">Translate sentence</string>
     <string name="kit_ask_chatgpt">ChatGPT</string>
-    <string name="kit_chatgpt_prompt" translatable="false">Explain in %3$s what \"%1$s\" means here and translate the sentence:\n%2$s\n\nAt the end, put only the %3$s translation of \"%1$s\" in a code block, in its base form.</string>
+    <string name="kit_chatgpt_prompt" translatable="false">Explain in %3$s what \"%1$s\" means here and translate the sentence:\n%2$s\n\nAt the end, put up to 4 main %3$s translations of \"%1$s\" in a code block: base form, separated by commas, the one that fits here first.</string>
     <string name="kit_select_phrase_hint">Long-press and drag to select a phrase</string>
     <string name="kit_not_in_dict">Not in the dictionary</string>
     <string name="kit_own_translation">Own translation</string>
