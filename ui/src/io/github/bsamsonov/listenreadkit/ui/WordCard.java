@@ -194,6 +194,7 @@ public final class WordCard extends LinearLayout {
     private final LinearLayout senses;
     private final ScrollView scroll;
     private final Button add;
+    private final Button close;
     private final Button translateWord;
     /** The row of the translate buttons. */
     private final View translationBar;
@@ -355,7 +356,7 @@ public final class WordCard extends LinearLayout {
         LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 2 : 1);
         third.setMarginEnd(dp(12));
         actions.addView(add, third);
-        Button close = Ui.bigButton(activity, !saveIsMain, colors);
+        close = Ui.bigButton(activity, !saveIsMain, colors);
         close.setText(config.closeLabel());
         fitOneLine(close);
         close.setOnClickListener(v -> { Ui.buzz(v); close(); });
@@ -484,7 +485,10 @@ public final class WordCard extends LinearLayout {
     }
 
     private void updateSave() {
-        add.setVisibility(toAnki.visible() ? VISIBLE : GONE);   // the other button takes its room
+        boolean visible = toAnki.visible();
+        add.setVisibility(visible ? VISIBLE : GONE);   // the other button takes its room
+        Ui.style(close, visible && config.saveIsMain() ? Ui.SECOND : Ui.MAIN, colors);   // alone, it is the main one
+        close.setPadding(0, 0, 0, 0);
         add.setEnabled(!dictionaryPending && toAnki.enabled(!chosen.isEmpty(), hasEditedText(), ownText()));
     }
 
@@ -1102,7 +1106,12 @@ public final class WordCard extends LinearLayout {
         addEntry(supplementSection, result, true);
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
         senses.addView(supplementSection, topOwnCount);
-        if (chosenBefore && !supplement.doubtful()) toggle(result, result.senses.get(0));
+        if (chosenBefore && !supplement.doubtful()) {
+            toggle(result, result.senses.get(0));
+        } else if (chosenBefore) {   // the choice is gone with the old answer
+            toAnki.changed();
+            updateSave();
+        }
         scroll.scrollTo(0, 0);
     }
 
