@@ -4,14 +4,15 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## 0.12.0 (2026-12-26)
 
-- The short translation copied in ChatGPT is on the word card when the reader comes back: kept as the own translation, first and chosen,
+- `WordCard.setInsertsCopied(true)`: the short translation copied in ChatGPT is on the word card when the reader comes back: kept as the own translation, first and chosen,
   with Undo beside it. The card reads the clipboard only after a tap on its ChatGPT button, and takes only a text copied after it that
-  looks like a translation.
+  looks like a translation. Off at first: without the call the card never looks at the clipboard.
 - `BookListView.setFolderAction` is removed: no app used it.
 
 ### What an app has to do
 
-- Mention the clipboard in its privacy text.
+- Nothing, if it does not want the translation from ChatGPT on the card. Otherwise call `setInsertsCopied`, with a setting for the reader,
+  and mention the clipboard in its privacy text.
 - Remove calls of `BookListView.setFolderAction`, if there are any.
 
 ## 0.11.1 (2026-12-26)

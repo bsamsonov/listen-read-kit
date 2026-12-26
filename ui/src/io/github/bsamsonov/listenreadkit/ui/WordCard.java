@@ -252,6 +252,7 @@ public final class WordCard extends LinearLayout {
     private int scrollBeforeEdit;
     /** When ChatGPT was asked about this card, or the time of the last text looked at since; 0 if it was not asked. */
     private long askedChatGpt;
+    private boolean insertsCopied;
     /** The translation from ChatGPT, while it can be undone. */
     private Copied copied;
     private View undo;
@@ -608,9 +609,18 @@ public final class WordCard extends LinearLayout {
 
     // ---------------------------------------------------------------- the translation copied in ChatGPT
 
+    /**
+     * Whether the short translation the reader copies in ChatGPT comes to the card by itself. Off at first: the card then never
+     * looks at the clipboard. Turned off, it forgets a tap on ChatGPT made before.
+     */
+    public void setInsertsCopied(boolean on) {
+        insertsCopied = on;
+        if (!on) askedChatGpt = 0;
+    }
+
     /** What Undo needs: the entry made of the copied text; the own translation, the choice and the answer from the network before it. */
     private record Copied(WordDict.Entry made, UnsavedTranslations.Edit stored, WordDict.Entry before, boolean corrected,
-            WordDict.Entry entry, List<WordDict.Sense> chosen, TranslationSource.Result online) {}
+            WordDict.Entry entry, List<WordDict.Sense> chosen, TranslationSource.Result online, boolean notFound) {}
 
     /** Only an app with the focus may look at the clipboard: when the reader is back, {@code onStart} is too early. */
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -639,6 +649,7 @@ public final class WordCard extends LinearLayout {
         WordDict.Entry entryBefore = entry;
         List<WordDict.Sense> chosenBefore = List.copyOf(chosen);
         TranslationSource.Result onlineBefore = shownOnline;
+        boolean notFoundBefore = showsParts;
         entry = null;
         chosen.clear();
         if (!typing()) openOwnTranslation(false);
@@ -646,7 +657,7 @@ public final class WordCard extends LinearLayout {
         storeOwnTranslation();
         WordDict.Entry made = CardTranslations.find(edit.word(), ownEntries);
         if (!chosenBefore.isEmpty()) correctedSenses.addAll(made.senses);
-        copied = new Copied(made, storedEdit, ownBeforeEdit, correctedBeforeEdit, entryBefore, chosenBefore, onlineBefore);
+        copied = new Copied(made, storedEdit, ownBeforeEdit, correctedBeforeEdit, entryBefore, chosenBefore, onlineBefore, notFoundBefore);
         leaveField();
     }
 
@@ -658,8 +669,8 @@ public final class WordCard extends LinearLayout {
         TranslationSource.Result supplement = shownSupplement, online = undone.online();
         startOver();
         pendingSupplement = supplement;
-        if (online == null) show(dictionaryEntries, dictionaryError, true, null);
-        else if (online.doubtful() && !words.isPhrase()) showNotFound(null, online);
+        if (online == null) show(dictionaryEntries, dictionaryError, false, null);   // the network has been asked already
+        else if (undone.notFound()) showNotFound(null, online);
         else showTranslation(online);
         if (!rows.keySet().containsAll(undone.chosen())) return;
         for (WordDict.Sense sense : List.copyOf(chosen)) toggle(entry, sense);
@@ -1185,6 +1196,7 @@ public final class WordCard extends LinearLayout {
             if (!typing()) addSupplement(result);
         }
         else if (WordActions.canReplaceField(ownText())) showSupplement(result);
+        takeCopied();   // the lookup it waited for is cancelled
     }
 
     /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
@@ -1562,7 +1574,7 @@ public final class WordCard extends LinearLayout {
     /** The tapped word or phrase and its sentence in ChatGPT. */
     private void askChatGpt() {
         if (words == null) return;
-        askedChatGpt = System.currentTimeMillis();   // as the clipboard counts
+        askedChatGpt = insertsCopied ? System.currentTimeMillis() : 0;   // as the clipboard counts
         String prompt = activity.getString(R.string.kit_chatgpt_prompt, words.word(), sentence, TargetLang.english(lang));
         try {
             activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)

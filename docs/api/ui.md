@@ -42,6 +42,7 @@ colors it has; create a new card to show the new theme.
 | `isOpen()` | Whether the card is visible |
 | `onBack()` | Leaves the translation field and returns `true` if there is something to return to. An empty field nobody has tapped returns `false` |
 | `setLowRoom(boolean)` | Tells the card that little height is left. `true` means: give the card the room of everything above it. See [The keyboard](#the-keyboard) |
+| `setInsertsCopied(boolean)` | Whether the short translation copied in ChatGPT comes to the card by itself. `false` at first. See [What the reader sees](#what-the-reader-sees) |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
 | `onDestroy()` | Stores the typed translation, dismisses the delete dialog, cancels the lookup and calls `close()` and then `destroy()` of the source. It does not run `onClosed` |
@@ -124,11 +125,13 @@ The source is not asked in this case.
 The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app
 or website. The ChatGPT button does not use the source.
 
-When the reader copies the short translation in ChatGPT and comes back to the same card, it becomes the own translation: written to
+After `setInsertsCopied(true)`, when the reader copies the short translation in ChatGPT and comes back to the same card, it becomes the own translation: written to
 `own_translations.tsv`, first on the card, chosen, with Undo beside it. The card looks at the clipboard only after a tap on its ChatGPT
 button, when its window gets the focus. Android does not tell where a text comes from, so the card takes only one copied after that tap
 and not marked as sensitive: one line of up to 80 characters with a letter, no address, not the word or the sentence itself. Anything
-else leaves the card as it is. An app has nothing to do, but its privacy text should mention the clipboard.
+else leaves the card as it is. It is off at first, and the card then never looks at the clipboard. An app that turns it on
+should give the reader a setting to turn it off, call `setInsertsCopied` again when the reader is back from the settings, for example in `onStart`,
+and mention the clipboard in its privacy text.
 
 ### Contracts
 

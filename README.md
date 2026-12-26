@@ -105,8 +105,9 @@ and the additional controls of `translationSettings()`. Without both the section
 `WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
 ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
 device, and only on the user's tap. The question ends with a request for the short translation alone in a code
-block, which ChatGPT shows with a button to copy it. Copied there, it is on the card when the reader comes back, with Undo beside it;
-the card reads the clipboard only after a tap on this button.
+block, which ChatGPT shows with a button to copy it. With `setInsertsCopied(true)` the
+translation copied there is on the card when the reader comes back, with Undo beside it; the card reads the clipboard only after a tap
+on this button, and never without that call.
 
 ## Connecting the word card
 

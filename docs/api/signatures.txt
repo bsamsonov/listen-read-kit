@@ -293,6 +293,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public void open(io.github.bsamsonov.listenreadkit.core.Words, String)
     public static java.io.File ownFile(android.content.Context)
     public static void prepare(android.content.Context)
+    public void setInsertsCopied(boolean)
     public boolean setLowRoom(boolean)
     public static java.io.File wordsFile(android.content.Context)
 
