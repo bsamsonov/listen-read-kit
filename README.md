@@ -104,8 +104,8 @@ and the additional controls of `translationSettings()`. Without both the section
 
 `WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
 ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
-device, and only on the user's tap. The question ends with a request for the short translation alone in a code
-block, which ChatGPT shows with a button to copy it.
+device, and only on the user's tap. The question ends with a request for up to four main translations in a code
+block, the one that fits the sentence first; ChatGPT shows such a block with a button to copy it.
 
 ## Connecting the word card
 

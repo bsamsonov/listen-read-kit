@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.14.0 (2026-12-26)
+## 0.14.0 (unreleased)
 
 - Words are saved to AnkiDroid only. The words file `words.tsv` and its copy in Downloads are no longer written. The reader's own
   translations and their copy (`ownExportName`) stay as they are.
@@ -18,6 +18,15 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - Remove the call of `exportName`, and any use of `WordCard.wordsFile`, `WordTransfer` or the removed texts.
 - Tell the reader, where the app speaks of the words file, that words go to AnkiDroid only. The library does not remove the old
   words file or its copy in Downloads; the reader can import it into AnkiDroid by hand.
+
+## 0.13.1 (2026-12-26)
+
+- The question of the word card to ChatGPT asks for up to four main translations to copy, the one that fits the sentence first, instead of one:
+  a single word was right for the sentence but did not give the whole meaning.
+
+### What an app has to do
+
+- Nothing.
 
 ## 0.13.0 (2026-12-26)
 
