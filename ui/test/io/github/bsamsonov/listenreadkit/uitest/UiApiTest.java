@@ -8,15 +8,14 @@ import java.util.function.Consumer;
 /** The configuration of the card and the smallest translation source a host can write. */
 final class UiApiTest {
     public static void main(String[] args) {
-        WordCard.Config config = builder("deck", "model", "tags", "words.tsv", 7).build();
-        String seen = config.defaultDeck() + "|" + config.modelName() + "|" + config.tags() + "|" + config.exportName()
+        WordCard.Config config = builder("deck", "model", "tags", 7).build();
+        String seen = config.defaultDeck() + "|" + config.modelName() + "|" + config.tags()
                 + "|" + config.closeLabel();
-        check(seen.equals("deck|model|tags|words.tsv|7"), seen);
-        missing(builder(null, "model", "tags", "words.tsv", 7), "defaultDeck");
-        missing(builder("deck", null, "tags", "words.tsv", 7), "modelName");
-        missing(builder("deck", "model", null, "words.tsv", 7), "tags");
-        missing(builder("deck", "model", "tags", null, 7), "exportName");
-        missing(builder("deck", "model", "tags", "words.tsv", 0), "closeLabel");
+        check(seen.equals("deck|model|tags|7"), seen);
+        missing(builder(null, "model", "tags", 7), "defaultDeck");
+        missing(builder("deck", null, "tags", 7), "modelName");
+        missing(builder("deck", "model", null, 7), "tags");
+        missing(builder("deck", "model", "tags", 0), "closeLabel");
 
         TranslationSource source = new TranslationSource() {
             @Override public Lookup lookup(Request request, Consumer<Result> done) { return null; }
@@ -30,12 +29,11 @@ final class UiApiTest {
         System.out.println("UiApiTest: ok");
     }
 
-    private static WordCard.Config.Builder builder(String deck, String model, String tags, String export, int close) {
+    private static WordCard.Config.Builder builder(String deck, String model, String tags, int close) {
         WordCard.Config.Builder b = WordCard.Config.builder().closeLabel(close);
         if (deck != null) b.defaultDeck(deck);
         if (model != null) b.modelName(model);
         if (tags != null) b.tags(tags);
-        if (export != null) b.exportName(export);
         return b;
     }
 

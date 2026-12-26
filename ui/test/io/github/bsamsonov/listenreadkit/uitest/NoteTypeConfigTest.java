@@ -7,7 +7,7 @@ import static io.github.bsamsonov.listenreadkit.core.Assertions.eq;
 final class NoteTypeConfigTest {
     public static void main(String[] args) {
         WordCard.Config.Builder builder = WordCard.Config.builder().defaultDeck("deck").modelName("App (English)")
-                .tags("tags").exportName("words.tsv").closeLabel(7);
+                .tags("tags").closeLabel(7);
         WordCard.Config usual = builder.build();
         eq("App (English)", usual.modelName("ru"));
         eq("App (English) (Ukrainian)", usual.modelName("uk"));
