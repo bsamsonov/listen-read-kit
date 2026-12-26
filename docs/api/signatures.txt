@@ -365,6 +365,7 @@ resources
     string kit_no_ankidroid
     string kit_no_chatgpt
     string kit_no_permission
+    string kit_no_permission_asked
     string kit_no_space
     string kit_no_translator
     string kit_not_added

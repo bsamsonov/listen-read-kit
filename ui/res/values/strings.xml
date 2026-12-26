@@ -26,6 +26,7 @@
     <string name="kit_not_added">Not added: %s</string>
     <string name="kit_no_ankidroid">AnkiDroid not found</string>
     <string name="kit_no_permission">no access to AnkiDroid</string>
+    <string name="kit_no_permission_asked">no access to AnkiDroid. Allow it in Android settings, among the permissions of this app</string>
     <string name="kit_anki_failed">AnkiDroid error</string>
     <string name="kit_note_type_changed">the note type “%1$s” was changed. In AnkiDroid restore its fields and both card types, or rename it; then tap “To Anki” again</string>
     <string name="kit_not_saved">Not saved: %s</string>

@@ -1207,11 +1207,13 @@ public final class WordCard extends LinearLayout {
         toAnki.sent();
         updateSave();
         message(activity.getString(R.string.kit_adding));
+        // After two refusals Android does not ask again: only its settings help.
+        boolean asks = activity.shouldShowRequestPermissionRationale(AnkiDroid.PERMISSION);
         boolean corrected = chosen.size() == 1 && correctedSenses.contains(chosen.get(0));
         SAVER.execute(() -> {
             String model = config.modelName(card.lang);
             AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
-            String text = told(app, result, deck, model, corrected);
+            String text = told(app, result, deck, model, corrected, asks);
             main.post(() -> {
                 // The next word is on the card now. The refused one is kept nowhere, so the reader is told all the same.
                 if (words != w || cardId != mine || saving != turn) {
@@ -1226,12 +1228,12 @@ public final class WordCard extends LinearLayout {
         });
     }
 
-    private static String told(Context c, AnkiResult result, String deck, String model, boolean corrected) {
+    private static String told(Context c, AnkiResult result, String deck, String model, boolean corrected, boolean asks) {
         return switch (result) {
             case ADDED -> c.getString(R.string.kit_added, deck);
             case DUPLICATE -> c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate);
             case NO_ANKIDROID -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_no_ankidroid));
-            case NO_PERMISSION -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_no_permission));
+            case NO_PERMISSION -> c.getString(R.string.kit_not_added, c.getString(asks ? R.string.kit_no_permission : R.string.kit_no_permission_asked));
             case NOTE_TYPE_CHANGED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_note_type_changed, model));
             case FAILED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_anki_failed));
         };
