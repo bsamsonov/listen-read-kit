@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.12.0
+git -C kit checkout v0.13.0
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.12.0   # the version you need
+git -C kit checkout v0.13.0   # the version you need
 git add kit
 ```
 
@@ -105,9 +105,7 @@ and the additional controls of `translationSettings()`. Without both the section
 `WordCard` also has a ChatGPT button that hands the tapped word or phrase and its sentence to the
 ChatGPT app (falling back to `https://chatgpt.com/` in a browser); only the prompt text leaves the
 device, and only on the user's tap. The question ends with a request for the short translation alone in a code
-block, which ChatGPT shows with a button to copy it. With `setInsertsCopied(true)` the
-translation copied there is on the card when the reader comes back, with Undo beside it; the card reads the clipboard only after a tap
-on this button, and never without that call.
+block, which ChatGPT shows with a button to copy it.
 
 ## Connecting the word card
 
@@ -191,7 +189,7 @@ git -C kit diff <old tag> <new tag> -- docs/api/signatures.txt   # versions afte
 
 Classes marked `@Internal` are public only because another module of the kit uses them. They may change or go in any version:
 
-- `core`: `AnkiFormat`, `CardTranslations`, `CopiedTranslation`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
+- `core`: `AnkiFormat`, `CardTranslations`, `DictDownload`, `DictException`, `DictInfo`, `DictManifest`,
   `DictStore`, `DictVersion`, `DownloadsCopy`, `EntryOrder`, `OnlineAnswers`, `OnlineVariants`, `Progress`, `Retry`,
   `SaveTrouble`, `SenseGroups`, `SenseHint`, `TextSize`, `Trace`, `TranslationEdit`, `UnsavedTranslations`, `Whitespace`,
   `WordActions`, `WordParts`, `WordsTsv`.

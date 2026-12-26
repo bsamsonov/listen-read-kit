@@ -4,7 +4,6 @@ import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
 import io.github.bsamsonov.listenreadkit.core.AnkiResult;
 import io.github.bsamsonov.listenreadkit.core.Card;
 import io.github.bsamsonov.listenreadkit.core.CardTranslations;
-import io.github.bsamsonov.listenreadkit.core.CopiedTranslation;
 import io.github.bsamsonov.listenreadkit.core.DownloadsCopy;
 import io.github.bsamsonov.listenreadkit.core.EntryOrder;
 import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
@@ -25,7 +24,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
-import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentUris;
@@ -99,8 +97,6 @@ public final class WordCard extends LinearLayout {
     private static final String PREF_OWN_COPIES = "own_translation_copies";
     private static final String TRANSLATOR = "com.google.android.apps.translate";
     private static final String CHATGPT = "com.openai.chatgpt";
-    /** {@code ClipDescription.EXTRA_IS_SENSITIVE} of Android 13; password managers set it on earlier versions too. */
-    private static final String SENSITIVE = "android.content.extra.IS_SENSITIVE";
 
     /** What one app differs in; {@link #builder()} requires every value except ownExportName, modelNames and saveIsMain. */
     public static final class Config {
@@ -250,16 +246,8 @@ public final class WordCard extends LinearLayout {
     private boolean correctedBeforeEdit;
     private boolean editsRows, saveBeforeEdit;
     private int scrollBeforeEdit;
-    /** When ChatGPT was asked about this card, or the time of the last text looked at since; 0 if it was not asked. */
-    private long askedChatGpt;
-    private boolean insertsCopied;
-    /** The translation from ChatGPT, while it can be undone. */
-    private Copied copied;
-    private View undo;
     private TranslationSource.Result pendingSupplement;
     private TranslationSource.Result shownSupplement;
-    /** The answer from the network which is all the card has. */
-    private TranslationSource.Result shownOnline;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
     private WordDict.Entry supplementEntry;
     private LinearLayout supplementSection;
@@ -509,7 +497,6 @@ public final class WordCard extends LinearLayout {
     }
 
     private void copyOwnTranslation() {
-        askedChatGpt = 0;
         String copied = edit.copied(ownText());
         activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(edit.word(), copied));
         if (Build.VERSION.SDK_INT <= 32) Toast.makeText(activity, R.string.kit_copied, Toast.LENGTH_SHORT).show();
@@ -520,8 +507,6 @@ public final class WordCard extends LinearLayout {
         if (!typing()) return;
         String text = edit.store(ownText());
         if (text == null) return;
-        askedChatGpt = 0;
-        forgetCopied();
         String word = edit.word(), target = lang;
         WordDict.Entry previous = CardTranslations.find(word, ownEntries);
         forgetOwn(previous);
@@ -559,7 +544,7 @@ public final class WordCard extends LinearLayout {
     private void cancelEdit() {
         if (!typing()) return;
         boolean rowsEdited = editsRows;
-        if (edit.written() != null) takeBack(edit.word(), ownBeforeEdit, correctedBeforeEdit, storedEdit);
+        if (edit.written() != null) takeBackWritten();
         closeField();
         if (rowsEdited) {
             int y = scrollBeforeEdit;
@@ -567,12 +552,14 @@ public final class WordCard extends LinearLayout {
         } else openOwnTranslation(false);
     }
 
-    /** For a text which is already in the file: the app has been left during the edit, or the text came from ChatGPT. */
-    private void takeBack(String word, WordDict.Entry before, boolean corrected, UnsavedTranslations.Edit stored) {
-        forgetOwn(CardTranslations.find(word, ownEntries));
+    /** The app has been left during the edit, and the text is already in the file. */
+    private void takeBackWritten() {
+        WordDict.Entry before = ownBeforeEdit;
+        UnsavedTranslations.Edit stored = storedEdit;
+        forgetOwn(CardTranslations.find(edit.word(), ownEntries));
         if (before != null) {
             ownEntries.add(before);
-            if (corrected) correctedSenses.addAll(before.senses);
+            if (correctedBeforeEdit) correctedSenses.addAll(before.senses);
         }
         Context app = activity.getApplicationContext();
         WORKER.execute(() -> {
@@ -605,93 +592,6 @@ public final class WordCard extends LinearLayout {
             View row = rows.get(written.senses.get(0));
             afterLayout(() -> reveal(row));
         }
-    }
-
-    // ---------------------------------------------------------------- the translation copied in ChatGPT
-
-    /**
-     * Whether the short translation the reader copies in ChatGPT comes to the card by itself. Off at first: the card then never
-     * looks at the clipboard. Turned off, it forgets a tap on ChatGPT made before.
-     */
-    public void setInsertsCopied(boolean on) {
-        insertsCopied = on;
-        if (!on) askedChatGpt = 0;
-    }
-
-    /** What Undo needs: the entry made of the copied text; the own translation, the choice and the answer from the network before it. */
-    private record Copied(WordDict.Entry made, UnsavedTranslations.Edit stored, WordDict.Entry before, boolean corrected,
-            WordDict.Entry entry, List<WordDict.Sense> chosen, TranslationSource.Result online, boolean notFound) {}
-
-    /** Only an app with the focus may look at the clipboard: when the reader is back, {@code onStart} is too early. */
-    @Override public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        if (focused) takeCopied();
-    }
-
-    private void takeCopied() {
-        if (askedChatGpt == 0 || !isOpen() || dictionaryPending || lookup != null || editing()) return;
-        ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
-        if (!mayBeCopied(clipboard.getPrimaryClipDescription())) return;
-        ClipData clip = clipboard.getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0 || !mayBeCopied(clip.getDescription())) return;   // it may be another one by now
-        askedChatGpt = clip.getDescription().getTimestamp();   // another text is not read twice
-        String text = CopiedTranslation.of(clip.getItemAt(0).getText(), words.word(), sentence);
-        if (!text.isEmpty()) insertCopied(text);
-    }
-
-    private boolean mayBeCopied(ClipDescription about) {
-        return about != null && CopiedTranslation.mayBe(askedChatGpt, about.getTimestamp(), about.hasMimeType("text/*"),
-                about.getExtras() != null && about.getExtras().getBoolean(SENSITIVE));
-    }
-
-    /** As if the reader had typed it into the field with nothing chosen: ChatGPT was asked about the tapped word, not about the chosen entry. */
-    private void insertCopied(String text) {
-        WordDict.Entry entryBefore = entry;
-        List<WordDict.Sense> chosenBefore = List.copyOf(chosen);
-        TranslationSource.Result onlineBefore = shownOnline;
-        boolean notFoundBefore = showsParts;
-        entry = null;
-        chosen.clear();
-        if (!typing()) openOwnTranslation(false);
-        own.setText(text);
-        storeOwnTranslation();
-        WordDict.Entry made = CardTranslations.find(edit.word(), ownEntries);
-        if (!chosenBefore.isEmpty()) correctedSenses.addAll(made.senses);
-        copied = new Copied(made, storedEdit, ownBeforeEdit, correctedBeforeEdit, entryBefore, chosenBefore, onlineBefore, notFoundBefore);
-        leaveField();
-    }
-
-    private void undoCopied() {
-        Copied undone = copied;
-        if (undone == null) return;
-        forgetCopied();
-        takeBack(undone.made().headword, undone.before(), undone.corrected(), undone.stored());
-        TranslationSource.Result supplement = shownSupplement, online = undone.online();
-        startOver();
-        pendingSupplement = supplement;
-        if (online == null) show(dictionaryEntries, dictionaryError, false, null);   // the network has been asked already
-        else if (undone.notFound()) showNotFound(null, online);
-        else showTranslation(online);
-        if (!rows.keySet().containsAll(undone.chosen())) return;
-        for (WordDict.Sense sense : List.copyOf(chosen)) toggle(entry, sense);
-        for (WordDict.Sense sense : undone.chosen()) toggle(undone.entry(), sense);
-    }
-
-    private void forgetCopied() {
-        copied = null;
-        if (undo != null) undo.setVisibility(GONE);
-    }
-
-    private View copiedHeading() {
-        LinearLayout heading = new LinearLayout(activity);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.addView(attribution(activity.getText(R.string.kit_own_from_chatgpt)),
-                new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        undo = ownButton(R.string.kit_undo, this::undoCopied);
-        undo.setMinimumWidth(dp(88));
-        undo.setPadding(dp(16), 0, dp(16), 0);
-        heading.addView(undo, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return heading;
     }
 
     private static void reveal(View row) {
@@ -827,8 +727,6 @@ public final class WordCard extends LinearLayout {
         ownEntries.clear();
         correctedSenses.clear();
         pendingSupplement = null;
-        askedChatGpt = 0;
-        forgetCopied();
         updatePencil();
         unknownPhrase = w.isPhrase();
         fileOnly = false;
@@ -870,13 +768,11 @@ public final class WordCard extends LinearLayout {
                 if (answered != null && !answered.equals(lang)) {
                     closeTranslation();
                     pendingSupplement = null;
-                    askedChatGpt = 0;   // about the other language
                     lang = answered;
                 }
                 ownEntries.addAll(ownFound);
                 parts = splitFound;
                 show(found, failed, true, null);
-                takeCopied();   // the reader may be back already
             });
         });
     }
@@ -933,7 +829,6 @@ public final class WordCard extends LinearLayout {
         supplementEntry = null;
         supplementSection = null;
         shownSupplement = null;
-        shownOnline = null;
         topOwnCount = 0;
         manuallyChosen = false;
         showsParts = false;
@@ -976,8 +871,7 @@ public final class WordCard extends LinearLayout {
             if (CardTranslations.place(own, words.word(), dictionaryEntries) != place) continue;
             LinearLayout section = new LinearLayout(activity);
             section.setOrientation(VERTICAL);
-            boolean fromChatGpt = copied != null && copied.made() == own;
-            section.addView(fromChatGpt ? copiedHeading() : attribution(activity.getText(R.string.kit_own_translation)));
+            section.addView(attribution(activity.getText(R.string.kit_own_translation)));
             addEntry(section, own, true);
             senses.addView(section);
         }
@@ -1015,16 +909,6 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    /** The card of the same word before its entries are shown. */
-    private void startOver() {
-        cancelLookup();
-        closeTranslation();
-        resetEntries();
-        pendingSupplement = null;
-        unknownPhrase = words.isPhrase();
-        saved = false;
-    }
-
     private void deleteOwnTranslation() {
         Words w = words;
         String word = edit.word(), target = lang;
@@ -1032,8 +916,13 @@ public final class WordCard extends LinearLayout {
         closeField();
         int mine = ++cardId;
         Context app = activity.getApplicationContext();
-        startOver();
+        cancelLookup();
+        closeTranslation();
         dictionaryPending = true;
+        resetEntries();
+        pendingSupplement = null;
+        unknownPhrase = w.isPhrase();
+        saved = false;
         add.setEnabled(false);
         updatePencil();
         WORKER.execute(() -> {
@@ -1104,7 +993,6 @@ public final class WordCard extends LinearLayout {
     /** {@code doubtful}: translations nobody has checked, null if there are none. They stand above the parts, and none is chosen. */
     private void showNotFound(String error, TranslationSource.Result doubtful) {
         showsParts = !parts.isEmpty() || doubtful != null;
-        shownOnline = doubtful;
         message(error != null ? error : activity.getString(!parts.isEmpty() && doubtful == null ? R.string.kit_in_parts : R.string.kit_not_in_dict));
         unknownPhrase = words.isPhrase();
         TextView hint = null;
@@ -1159,7 +1047,6 @@ public final class WordCard extends LinearLayout {
             if (hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
             else if (hasEntry(result)) showTranslation(result);
             else showNotFound(null, null);
-            takeCopied();
         });
         if (mine != lookupId) return;   // a cached answer may already have arrived
         if (started == null) {
@@ -1196,7 +1083,6 @@ public final class WordCard extends LinearLayout {
             if (!typing()) addSupplement(result);
         }
         else if (WordActions.canReplaceField(ownText())) showSupplement(result);
-        takeCopied();   // the lookup it waited for is cancelled
     }
 
     /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
@@ -1259,7 +1145,6 @@ public final class WordCard extends LinearLayout {
 
     private void showTranslation(TranslationSource.Result result) {
         showsParts = false;
-        shownOnline = result;
         addEntry(senses, result.entry(), true);
         if (!result.doubtful()) toggle(result.entry(), result.entry().senses.get(0));
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
@@ -1574,7 +1459,6 @@ public final class WordCard extends LinearLayout {
     /** The tapped word or phrase and its sentence in ChatGPT. */
     private void askChatGpt() {
         if (words == null) return;
-        askedChatGpt = insertsCopied ? System.currentTimeMillis() : 0;   // as the clipboard counts
         String prompt = activity.getString(R.string.kit_chatgpt_prompt, words.word(), sentence, TargetLang.english(lang));
         try {
             activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)
@@ -1583,7 +1467,6 @@ public final class WordCard extends LinearLayout {
             try {
                 activity.startActivity(new Intent(Intent.ACTION_VIEW, chatGptUri(prompt)));
             } catch (ActivityNotFoundException noBrowser) {
-                askedChatGpt = 0;
                 message(activity.getString(R.string.kit_no_chatgpt));
             }
         }

@@ -289,11 +289,9 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public void onRequestPermissionsResult(int)
     public void onStart()
     public void onStop()
-    public void onWindowFocusChanged(boolean)
     public void open(io.github.bsamsonov.listenreadkit.core.Words, String)
     public static java.io.File ownFile(android.content.Context)
     public static void prepare(android.content.Context)
-    public void setInsertsCopied(boolean)
     public boolean setLowRoom(boolean)
     public static java.io.File wordsFile(android.content.Context)
 
@@ -395,7 +393,6 @@ resources
     string kit_own_done
     string kit_own_duplicate
     string kit_own_edit
-    string kit_own_from_chatgpt
     string kit_own_translation
     string kit_search_books
     string kit_select_phrase_hint
@@ -431,4 +428,3 @@ resources
     string kit_translate_sentence
     string kit_translate_word
     string kit_translation_hint
-    string kit_undo
