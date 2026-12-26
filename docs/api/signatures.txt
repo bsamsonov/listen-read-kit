@@ -174,7 +174,6 @@ public final class io.github.bsamsonov.listenreadkit.ui.BookListView extends and
     public void onQuery(Runnable)
     public String query()
     public void setFolder(String, String)
-    public void setFolderAction(int, Runnable)
     public void setMessage(CharSequence)
     public void setRows(java.util.List<io.github.bsamsonov.listenreadkit.ui.BookListView.Row>)
     public void setSearchable(boolean)
@@ -290,6 +289,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public void onRequestPermissionsResult(int)
     public void onStart()
     public void onStop()
+    public void onWindowFocusChanged(boolean)
     public void open(io.github.bsamsonov.listenreadkit.core.Words, String)
     public static java.io.File ownFile(android.content.Context)
     public static void prepare(android.content.Context)
@@ -394,6 +394,7 @@ resources
     string kit_own_done
     string kit_own_duplicate
     string kit_own_edit
+    string kit_own_from_chatgpt
     string kit_own_translation
     string kit_search_books
     string kit_select_phrase_hint
@@ -429,3 +430,4 @@ resources
     string kit_translate_sentence
     string kit_translate_word
     string kit_translation_hint
+    string kit_undo

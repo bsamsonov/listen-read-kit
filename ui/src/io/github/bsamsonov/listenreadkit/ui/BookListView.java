@@ -43,8 +43,7 @@ public final class BookListView extends LinearLayout {
     private final LinearLayout header;
     private final View sortButton;
     private final ImageButton clear;
-    private final LinearLayout folderRow;
-    private final TextView folder, folderAction, message;
+    private final TextView folder, message;
     private final FrameLayout searchRow;
     private final EditText search;
     private final ListView list;
@@ -72,22 +71,8 @@ public final class BookListView extends LinearLayout {
         sortButton.setVisibility(GONE);
 
         folder = label(14, R.color.kit_muted);
-        folder.setPadding(0, 0, 0, 0);
-        folder.setGravity(Gravity.CENTER_VERTICAL);
-        folder.setCompoundDrawablePadding(dp(12));
-        folder.setCompoundDrawableTintList(ColorStateList.valueOf(c.getColor(R.color.kit_muted)));
-        folderAction = label(16, R.color.kit_accent);
-        folderAction.setTypeface(Typeface.DEFAULT_BOLD);
-        folderAction.setMaxWidth(dp(150));   // in a large font its words go one under another
-        folderAction.setTextAlignment(TEXT_ALIGNMENT_VIEW_END);
-        folderAction.setVisibility(GONE);
-        folderRow = new LinearLayout(c);
-        folderRow.setGravity(Gravity.CENTER_VERTICAL);
-        folderRow.addView(folder, new LayoutParams(0, WRAP_CONTENT, 1));
-        LayoutParams actionPlace = new LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
-        actionPlace.setMarginStart(dp(12));
-        folderRow.addView(folderAction, actionPlace);
-        addView(folderRow, MATCH_PARENT, WRAP_CONTENT);
+        folder.setPadding(dp(16), dp(8), dp(16), 0);
+        addView(folder, MATCH_PARENT, WRAP_CONTENT);
 
         search = new EditText(c);
         search.setTextSize(16);
@@ -164,13 +149,6 @@ public final class BookListView extends LinearLayout {
         showSort();
     }
 
-    /** While there is a folder, its line is a row to tap: an icon, the folder, the order under it and this label. */
-    public void setFolderAction(int label, Runnable action) {
-        folderAction.setText(label);
-        folderRow.setOnClickListener(v -> action.run());
-        showSort();
-    }
-
     /** Empty hides it. */
     public void setMessage(CharSequence text) {
         message.setText(text);
@@ -210,23 +188,13 @@ public final class BookListView extends LinearLayout {
     private void showSort() {
         boolean shown = searchable && selected != null;
         sortButton.setVisibility(shown ? VISIBLE : GONE);
-        boolean tappable = folderAction.length() > 0 && !folderText.isEmpty();
-        folderRow.setClickable(tappable);
-        folderRow.setMinimumHeight(tappable ? dp(56) : 0);
-        folderRow.setPadding(dp(16), dp(8), dp(16), tappable ? dp(8) : 0);
-        TypedValue ripple = new TypedValue();
-        getContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-        folderRow.setBackgroundResource(tappable ? ripple.resourceId : 0);
-        folder.setTextAlignment(tappable ? TEXT_ALIGNMENT_VIEW_START : TEXT_ALIGNMENT_GRAVITY);
-        folderAction.setVisibility(tappable ? VISIBLE : GONE);
-        folder.setCompoundDrawablesRelativeWithIntrinsicBounds(tappable ? R.drawable.kit_ic_folder : 0, 0, 0, 0);
         String text = folderText;
         if (shown) {
             String order = getContext().getString(label(selected));
             String description = getContext().getString(R.string.kit_sort, order);
             sortButton.setContentDescription(description);
             sortButton.setTooltipText(description);
-            text = text.isEmpty() ? description : text + (tappable ? "\n" : " · ") + order;
+            text = text.isEmpty() ? description : text + " · " + order;
         }
         folder.setText(text.isEmpty() || folderNote.isEmpty() ? text + folderNote : text + "\n" + folderNote);
     }

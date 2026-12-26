@@ -124,6 +124,12 @@ The source is not asked in this case.
 The translation buttons ask the source first. Without a source, or when it returns `false`, the card opens the Google Translate app
 or website. The ChatGPT button does not use the source.
 
+When the reader copies the short translation in ChatGPT and comes back to the same card, it becomes the own translation: written to
+`own_translations.tsv`, first on the card, chosen, with Undo beside it. The card looks at the clipboard only after a tap on its ChatGPT
+button, when its window gets the focus. Android does not tell where a text comes from, so the card takes only one copied after that tap
+and not marked as sensitive: one line of up to 80 characters with a letter, no address, not the word or the sentence itself. Anything
+else leaves the card as it is. An app has nothing to do, but its privacy text should mention the clipboard.
+
 ### Contracts
 
 - Call all instance methods on the main thread. This includes `open`.
@@ -445,7 +451,6 @@ books in the order to show, and searches and sorts them itself, see [`BookList`]
 | `query()`, `onQuery(Runnable)` | The text of the search as typed, and its changes. Filter the books and call `setRows` |
 | `setSort(offered, selected, changed)` | The sort menu. `changed` gets another order after a tap in the menu: sort the books and call `setRows`. The view does not store the choice |
 | `setFolder(String text, String note)` | The line under the header, with the sort order after `text`, and a note under it. Either may be empty |
-| `setFolderAction(int label, Runnable action)` | While `text` of `setFolder` is not empty, the line is a row to tap: an icon, the folder, the order under it, and the label, for example "Choose folder" |
 | `setMessage(CharSequence)` | A message above the books. Empty hides it |
 | `setSearchable(boolean)` | `false` hides the search and the sort button, for a list without books |
 | `addAction(int icon, int description, Runnable)` | Adds an icon to the header and returns its view |
