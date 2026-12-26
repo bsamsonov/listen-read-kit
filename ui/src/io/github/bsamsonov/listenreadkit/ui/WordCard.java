@@ -965,7 +965,7 @@ public final class WordCard extends LinearLayout {
                 row.setPadding(dp(12), dp(4), dp(12), dp(4));
                 row.setMinHeight(dp(48));
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; toggle(e, s); });
+                row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; choose(e, s); });
                 rows.put(s, row);
                 list.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
@@ -1141,6 +1141,12 @@ public final class WordCard extends LinearLayout {
         return attribution;
     }
 
+    /** A tap on a sense. "Added" was said of the earlier choice, so it goes. */
+    private void choose(WordDict.Entry e, WordDict.Sense s) {
+        if (toAnki.isSent()) message("");
+        toggle(e, s);
+    }
+
     /** Senses of one headword can be combined; one of another headword starts over. */
     private void toggle(WordDict.Entry e, WordDict.Sense s) {
         if (entry == null || !entry.headword.equals(e.headword)) chosen.clear();
@@ -1159,8 +1165,10 @@ public final class WordCard extends LinearLayout {
     private void add() {
         if (words == null) return;
         if (!AnkiDroid.hasPermission(activity)) {
+            boolean asked = waiting != 0;
             waiting = cardId;
-            activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
+            // Android answers a second request at once, as refused, while the first is still on the screen.
+            if (!asked) activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onRequestPermissionsResult()
         }
         save();
@@ -1205,11 +1213,15 @@ public final class WordCard extends LinearLayout {
             AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
             String text = told(app, result, deck, model, corrected);
             main.post(() -> {
-                // The next saving of the same card tells for itself.
-                if (words != w || cardId != mine || saving != turn) return;
+                // The next word is on the card now. The refused one is kept nowhere, so the reader is told all the same.
+                if (words != w || cardId != mine || saving != turn) {
+                    if (AnkiButton.refused(result)) Toast.makeText(app, card.word + ": " + text, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                boolean changed = !saved || !toAnki.isSent();
                 toAnki.answered(result);
                 checkAnki();
-                if (WordActions.tells(result, !saved)) message(text);
+                if (WordActions.tells(result, changed)) message(text);
             });
         });
     }

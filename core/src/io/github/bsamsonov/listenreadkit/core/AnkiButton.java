@@ -16,9 +16,15 @@ public final class AnkiButton {
 
     public void sent() { sent = true; }
 
+    /** The choice on the card is the one that was sent, and AnkiDroid has not refused it. */
+    public boolean isSent() { return sent; }
+
+    /** The word is not in AnkiDroid. */
+    public static boolean refused(AnkiResult result) { return result != AnkiResult.ADDED && result != AnkiResult.DUPLICATE; }
+
     /** A refused word is kept nowhere else, so the reader can send it again. */
     public void answered(AnkiResult result) {
-        if (result != AnkiResult.ADDED && result != AnkiResult.DUPLICATE) sent = false;
+        if (refused(result)) sent = false;
     }
 
     /**

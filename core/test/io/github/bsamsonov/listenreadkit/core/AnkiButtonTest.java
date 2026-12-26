@@ -21,10 +21,13 @@ final class AnkiButtonTest {
             button.answered(result);
             boolean there = result == AnkiResult.ADDED || result == AnkiResult.DUPLICATE;
             eq(!there, button.enabled(true, false, ""));
+            eq(!there, AnkiButton.refused(result));   // told even if the card shows another word by then
+            eq(there, button.isSent());
         }
 
         button.sent();
         button.changed();   // another sense is chosen before the answer
+        eq(false, button.isSent());   // so "Added" is not told of it
         button.answered(AnkiResult.ADDED);
         eq(true, button.enabled(true, false, ""));
         button.sent();

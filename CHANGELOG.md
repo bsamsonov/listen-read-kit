@@ -10,6 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - The word card has one button to save, "To Anki". Without AnkiDroid it is not there, and the close button takes its
   room and is filled; with AnkiDroid it is disabled until there is a
   translation. After a refused permission or an error it can be tapped again, and each tap without the permission asks for it.
+  If the card has gone on to another word by the time AnkiDroid refuses one, a short message over the screen names the word and the reason.
 - The Anki section of the settings has the row "Deck", or without AnkiDroid the row "Save words to Anki", which offers to install it.
   The number of words in the file and "Transfer to Anki" are gone.
 
