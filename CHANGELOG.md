@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-12-26)
 
 - Words are saved to AnkiDroid only. The words file `words.tsv` and its copy in Downloads are no longer written. The reader's own
   translations and their copy (`ownExportName`) stay as they are.
