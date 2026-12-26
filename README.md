@@ -110,7 +110,7 @@ block, which ChatGPT shows with a button to copy it.
 ## Connecting the word card
 
 The card saves words to AnkiDroid only. Without AnkiDroid it has no button to save, and the close button takes the full
-width. With AnkiDroid the button is disabled until there is a translation to send.
+width and is filled. With AnkiDroid the button is disabled until there is a translation to send.
 
 [`example/`](example) is the smallest app with the card and the settings screen: a manifest, a reading
 activity and a settings activity. `bash test.sh` builds it with [`example/build.sh`](example/build.sh).

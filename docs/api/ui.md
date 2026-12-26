@@ -100,8 +100,8 @@ Call `WordCard.onBack()` before closing the card on Back. When it returns `true`
 3. If there are no entries, the card asks the source, if available. When translations or parts of the word are shown, the title has a
    pencil that opens the field with the selected translation. A selected part opens an empty field. If there is nothing to show, an empty field appears
    without opening the keyboard.
-4. The save button reads "To Anki". Without AnkiDroid it is not there, and the close button takes the full width. With
-   AnkiDroid it is disabled until a translation is chosen on the card or typed in the field. The saved translation is the chosen
+4. The save button reads "To Anki". Without AnkiDroid it is not there, and the close button takes the full width and is filled.
+   With AnkiDroid it is disabled until a translation is chosen on the card or typed in the field. The saved translation is the chosen
    senses in the order of tapping, joined with `; `. The saved word is the headword of the chosen senses, or the selected text
    when there is no entry.
 5. The word is sent to AnkiDroid and kept nowhere else. The result is shown in the title of the card. After the word was added,
@@ -148,7 +148,7 @@ naming the first required value that is not set. Empty strings are not rejected.
 | `tags` | `tags()` | Anki tags, separated by spaces |
 | `ownExportName` | `ownExportName()` | Optional file name of the copy of `own_translations.tsv` in Downloads, updated after each change. It is created as `text/tab-separated-values`, so end it with `.tsv`. Default `null` means no copy |
 | `closeLabel` | `closeLabel()` | String resource of the close button of the card |
-| `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; when neither the dictionary nor the source has a translation, only the translate button is filled. Default `false`: the close button is the filled and wide one |
+| `saveIsMain` (optional) | `saveIsMain()` | `true`: the button that saves the word is filled and twice as wide as the close button; when neither the dictionary nor the source has a translation, only the translate button is filled. Default `false`: the close button is the filled and wide one. Without the save button the close button is filled in both cases |
 
 Do not rename `defaultDeck`, `modelName` or `ownExportName` between versions of your app without need:
 [earlier notes and copies stay behind](../../README.md#data-the-kit-keeps). The example configuration is in

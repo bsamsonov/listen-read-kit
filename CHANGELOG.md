@@ -7,7 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - Words are saved to AnkiDroid only. The words file `words.tsv` and its copy in Downloads are no longer written. The reader's own
   translations and their copy (`ownExportName`) stay as they are.
 - `WordCard.Config.exportName`, `WordCard.wordsFile` and `WordTransfer` are removed, and with them the texts of the kit about the file.
-- The word card has one button to save, "To Anki". Without AnkiDroid it is not there; with AnkiDroid it is disabled until there is a
+- The word card has one button to save, "To Anki". Without AnkiDroid it is not there, and the close button takes its
+  room and is filled; with AnkiDroid it is disabled until there is a
   translation. After a refused permission or an error it can be tapped again, and each tap without the permission asks for it.
 - The Anki section of the settings has the row "Deck", or without AnkiDroid the row "Save words to Anki", which offers to install it.
   The number of words in the file and "Transfer to Anki" are gone.
