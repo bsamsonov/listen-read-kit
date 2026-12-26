@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.15.0 (2026-12-27)
+
+- `Books.beginning(stream, fileName, characters)` reads a book with only the beginning of its text: a list of many books can tell what
+  each of them is like without waiting for all of its text.
+
+### What an app has to do
+
+- Nothing: this is an addition.
+
 ## 0.14.0 (2026-12-26)
 
 - Words are saved to AnkiDroid only. The words file `words.tsv` and its copy in Downloads are no longer written. The reader's own

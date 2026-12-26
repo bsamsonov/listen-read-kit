@@ -11,6 +11,7 @@ import java.util.Map;
 
 final class Fb2Book extends Markup.Sink {
     private final boolean meta;
+    private final int limit;
     private final List<Block> blocks = new ArrayList<>();
     private final List<TocEntry> toc = new ArrayList<>();
     private final List<String> authors = new ArrayList<>();
@@ -21,15 +22,16 @@ final class Fb2Book extends Markup.Sink {
     private String title = "", lang = "", field = "";
     private String first = "", middle = "", last = "";
     private boolean inTitleInfo, inAuthor, inBody, inTitle, inSectionTitle, inCell, described;
-    private int depth, kind, level, bold, italic, ignored;
+    private int depth, kind, level, bold, italic, ignored, taken;
 
-    private Fb2Book(boolean meta) {
+    private Fb2Book(boolean meta, int limit) {
         this.meta = meta;
+        this.limit = limit;
         containers.push(Block.PARAGRAPH);
     }
 
-    static Book read(Reader in, boolean meta) throws IOException {
-        Fb2Book book = new Fb2Book(meta);
+    static Book read(Reader in, boolean meta, int limit) throws IOException {
+        Fb2Book book = new Fb2Book(meta, limit);
         Markup.parse(in, false, book);
         book.flush();
         return new Book(book.title, String.join(", ", book.authors),
@@ -186,6 +188,7 @@ final class Fb2Book extends Markup.Sink {
     void text(String value) {
         if (ignored > 0) return;
         if (inBody) {
+            taken += value.length();
             if (!meta && lang.isEmpty()) letters.add(value);
             if (!meta) paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
         } else if (!field.isEmpty()) {
@@ -195,7 +198,7 @@ final class Fb2Book extends Markup.Sink {
 
     @Override
     boolean done() {
-        return meta && described;
+        return meta && described || taken >= limit;
     }
 
     private void startContainer(int kind) {

@@ -24,7 +24,7 @@ final class EpubBook {
 
     private EpubBook() {}
 
-    static Book read(ZipFile zip, boolean meta) throws IOException {
+    static Book read(ZipFile zip, boolean meta, int limit) throws IOException {
         String opf = packagePath(zip);
         Package info = new Package(meta);
         parse(zip, opf, false, info);
@@ -33,18 +33,22 @@ final class EpubBook {
         List<Block> blocks = new ArrayList<>();
         Map<String, HtmlBook> chapters = new HashMap<>();
         Books.Letters letters = new Books.Letters();
+        int left = limit;
         for (String id : info.spine) {
+            if (left <= 0) break;
             Item item = info.manifest.get(id);
             if (item == null) continue;
             String path = path(opf, item.href);
             ZipEntry entry = path == null ? null : zip.getEntry(path);
             if (entry == null || entry.isDirectory()) continue;
             try (InputStream in = zip.getInputStream(entry)) {
-                HtmlBook chapter = HtmlBook.chapter(in, blocks, info.lang.isEmpty() ? letters : null);
+                HtmlBook chapter = HtmlBook.chapter(in, blocks, info.lang.isEmpty() ? letters : null, left);
+                if (limit < Integer.MAX_VALUE) left -= chapter.taken;
                 chapters.putIfAbsent(path, chapter);
             }
         }
         String lang = Books.language(info.lang, letters);
+        if (limit < Integer.MAX_VALUE) return new Book(info.title, String.join(", ", info.authors), lang, blocks, List.of());
 
         List<TocEntry> toc = new ArrayList<>();
         if (info.nav != null) {

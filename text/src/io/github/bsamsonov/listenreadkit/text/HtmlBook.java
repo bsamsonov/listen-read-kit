@@ -31,21 +31,25 @@ final class HtmlBook extends Markup.Sink {
     private static final Kind PARAGRAPH = new Kind(Block.PARAGRAPH, 0);
     private static final Kind CITE = new Kind(Block.CITE, 0);
     private final ArrayDeque<Kind> kinds = new ArrayDeque<>();
+    private final int limit;
+    /** The characters of the text met so far. */
+    int taken;
     private int bold, italic;
     private boolean inHead, inTitle, bodyStarted;
 
-    private HtmlBook(List<Block> blocks, boolean standalone, Books.Letters letters) {
+    private HtmlBook(List<Block> blocks, boolean standalone, Books.Letters letters, int limit) {
         this.letters = letters;
         this.blocks = blocks;
         this.standalone = standalone;
+        this.limit = limit;
         firstBlock = blocks == null ? 0 : blocks.size();
         kinds.push(PARAGRAPH);
     }
 
-    static Book read(Reader in, boolean meta) throws IOException {
+    static Book read(Reader in, boolean meta, int limit) throws IOException {
         List<Block> blocks = meta ? null : new ArrayList<>();
         Books.Letters letters = new Books.Letters();
-        HtmlBook html = parse(in, blocks, true, meta ? null : letters);
+        HtmlBook html = parse(in, blocks, true, meta ? null : letters, limit);
         String title = html.title.value();
         if (meta) return new Book(title, "", "", List.of(), List.of());
         String lang = Books.language(html.lang, letters);
@@ -53,13 +57,13 @@ final class HtmlBook extends Markup.Sink {
         return new Book(title, "", lang, blocks, toc.isEmpty() ? Books.headings(blocks) : toc);
     }
 
-    static HtmlBook chapter(InputStream in, List<Block> blocks, Books.Letters letters) throws IOException {
-        return parse(Books.reader(in, true), blocks, false, letters);
+    static HtmlBook chapter(InputStream in, List<Block> blocks, Books.Letters letters, int limit) throws IOException {
+        return parse(Books.reader(in, true), blocks, false, letters, limit);
     }
 
-    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone, Books.Letters letters)
+    private static HtmlBook parse(Reader in, List<Block> blocks, boolean standalone, Books.Letters letters, int limit)
             throws IOException {
-        HtmlBook html = new HtmlBook(blocks, standalone, letters);
+        HtmlBook html = new HtmlBook(blocks, standalone, letters, limit);
         Markup.parse(in, true, html);
         html.flush();
         html.afterLastBlock = blocks == null ? 0 : blocks.size();
@@ -140,6 +144,7 @@ final class HtmlBook extends Markup.Sink {
         if (inTitle) {
             if (standalone) title.append(value, 0);
         } else if (!inHead) {
+            taken += value.length();
             if (letters != null && lang.isEmpty()) letters.add(value);
             if (blocks != null) {
                 paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
@@ -149,7 +154,8 @@ final class HtmlBook extends Markup.Sink {
 
     @Override
     boolean done() {
-        return blocks == null && bodyStarted;   // metadata: the title stands before the body
+        return blocks == null && bodyStarted   // metadata: the title stands before the body
+                || taken >= limit;
     }
 
     private static boolean heading(String name) {

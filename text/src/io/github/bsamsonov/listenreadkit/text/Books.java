@@ -70,12 +70,12 @@ public final class Books {
 
     // The caller retains ownership of streams passed to open and metadata.
     public static Book open(InputStream in, String fileName) throws IOException {
-        return read(in, fileName, null, false);
+        return read(in, fileName, null, false, Integer.MAX_VALUE);
     }
 
     public static Book open(File file) throws IOException {
         try (InputStream in = new FileInputStream(file)) {
-            return read(in, file.getName(), file, false);
+            return read(in, file.getName(), file, false, Integer.MAX_VALUE);
         }
     }
 
@@ -86,20 +86,34 @@ public final class Books {
      * @throws IOException if the book cannot be read or is damaged
      */
     public static Metadata metadata(InputStream in, String fileName) throws IOException {
-        Book book = read(in, fileName, null, true);
+        Book book = read(in, fileName, null, true, Integer.MAX_VALUE);
         return new Metadata(book.title, book.author);
     }
 
-    private static Book read(InputStream in, String fileName, File file, boolean meta) throws IOException {
+    /**
+     * The book with the beginning of its text only, many times faster than {@link #open}: for a list of many books, or to tell what
+     * a text is like. The title, the authors and a declared language are those of the whole book. The contents are empty. A damage
+     * further on in the file is not noticed. The caller closes the stream.
+     *
+     * @param characters the text ends with the block that reaches so many, or a little later; a TXT book is read whole
+     * @throws IOException if the book cannot be read or is damaged
+     */
+    public static Book beginning(InputStream in, String fileName, int characters) throws IOException {
+        if (characters <= 0) throw new IllegalArgumentException("characters: " + characters);
+        Book book = read(in, fileName, null, false, characters);
+        return new Book(book.title, book.author, book.lang, book.blocks, List.of());
+    }
+
+    private static Book read(InputStream in, String fileName, File file, boolean meta, int limit) throws IOException {
         BufferedInputStream buffered = buffered(in);
         byte[] prefix = prefix(buffered);
         if (isZip(prefix)) {
-            if (file != null) return readZip(file, meta);
+            if (file != null) return readZip(file, meta, limit);
             // ZipFile provides random access without inflating unrelated resources.
             File temp = File.createTempFile("reader-book-", ".zip");
             try {
                 Files.copy(buffered, temp.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                return readZip(temp, meta);
+                return readZip(temp, meta, limit);
             } finally {
                 Files.deleteIfExists(temp.toPath());
             }
@@ -107,20 +121,20 @@ public final class Books {
         Format format = plainFormat(prefix, fileName);
         if (starts(prefix, '%', 'P', 'D', 'F', '-') || format == Format.TXT && binary(prefix)) throw new IOException("Not a book in a supported format");
         return switch (format) {
-            case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta);
-            case HTML -> HtmlBook.read(htmlReader(buffered, prefix, meta), meta);
+            case FB2 -> Fb2Book.read(reader(buffered, prefix, false), meta, limit);
+            case HTML -> HtmlBook.read(htmlReader(buffered, prefix, meta), meta, limit);
             default -> TxtBook.read(buffered, fileName, meta);
         };
     }
 
-    private static Book readZip(File file, boolean meta) throws IOException {
+    private static Book readZip(File file, boolean meta, int limit) throws IOException {
         try (ZipFile zip = openZip(file)) {
-            if (zipFormat(zip) == Format.EPUB) return EpubBook.read(zip, meta);
+            if (zipFormat(zip) == Format.EPUB) return EpubBook.read(zip, meta, limit);
             for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
                 ZipEntry entry = entries.nextElement();
                 if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".fb2")) {
                     try (InputStream in = zip.getInputStream(entry)) {
-                        return Fb2Book.read(reader(in, false), meta);
+                        return Fb2Book.read(reader(in, false), meta, limit);
                     }
                 }
             }

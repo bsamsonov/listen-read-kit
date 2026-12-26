@@ -132,6 +132,7 @@ public final class io.github.bsamsonov.listenreadkit.text.Book
     public Book(String, String, String, java.util.List<io.github.bsamsonov.listenreadkit.text.Block>, java.util.List<io.github.bsamsonov.listenreadkit.text.TocEntry>)
 
 public final class io.github.bsamsonov.listenreadkit.text.Books
+    public static io.github.bsamsonov.listenreadkit.text.Book beginning(java.io.InputStream, String, int) throws java.io.IOException
     public static io.github.bsamsonov.listenreadkit.text.Books.Metadata metadata(java.io.InputStream, String) throws java.io.IOException
     public static io.github.bsamsonov.listenreadkit.text.Book open(java.io.File) throws java.io.IOException
     public static io.github.bsamsonov.listenreadkit.text.Book open(java.io.InputStream, String) throws java.io.IOException

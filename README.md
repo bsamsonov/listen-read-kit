@@ -22,7 +22,7 @@ From the application repository root, add the kit as a submodule.
 
 ```sh
 git submodule add https://github.com/bsamsonov/listen-read-kit.git kit
-git -C kit checkout v0.14.0
+git -C kit checkout v0.15.0
 git add .gitmodules kit
 ```
 
@@ -30,7 +30,7 @@ The application stays on the commit it has recorded, whatever happens in the kit
 
 ```sh
 git -C kit fetch --tags
-git -C kit checkout v0.14.0   # the version you need
+git -C kit checkout v0.15.0   # the version you need
 git add kit
 ```
 
@@ -140,7 +140,8 @@ call `if (themeOverrideChanged()) recreate();` in `onResume()`: on Android 10 an
 the theme in the settings without it.
 
 The `text` module reads a book with `Books.open(file)` or `Books.open(stream, fileName)`, and only its title and authors
-with `Books.metadata(stream, fileName)`; the caller closes the stream.
+with `Books.metadata(stream, fileName)`. `Books.beginning(stream, fileName, characters)` stops after so much of the text: it is for
+a list that has to know what each of many books is like. The caller closes the stream.
 
 ## Data the kit keeps
 
