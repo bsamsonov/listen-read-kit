@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.11.1 (2026-12-26)
+
+- The question of the word card to ChatGPT also asks for the short translation alone in a code block at the end: it has its own button
+  to copy it, for the translation of the reader. The rest of the question is as before.
+
+### What an app has to do
+
+- Nothing.
+
 ## 0.11.0 (2026-12-26)
 
 - `BookListView.setFolderAction` makes the folder above the books a row to tap, with an icon and the label of the action, in place of an
