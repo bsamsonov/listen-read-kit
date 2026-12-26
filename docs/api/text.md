@@ -23,7 +23,7 @@ The `text` module turns an EPUB, FB2, HTML or plain text book into a list of tex
 | `static Book open(File file) throws IOException` | The whole book |
 | `static Book open(InputStream in, String fileName) throws IOException` | The whole book from a stream |
 | `static Metadata metadata(InputStream in, String fileName) throws IOException` | Title and authors only |
-| `static Book beginning(InputStream in, String fileName, int characters) throws IOException` | The book with the first so many characters of its text, up to the end of a block; the contents are empty, and a damage further on is not noticed. A TXT book comes whole. `characters` must be positive |
+| `static Book beginning(InputStream in, String fileName, int characters) throws IOException` | The book with the first so many characters of its text, up to the end of a block; the contents are empty, and a damage further on is not noticed. A TXT book comes whole, and an HTML book that does not name its encoding is read to the end to find it. `characters` must be positive |
 | `static boolean supported(String fileName)` | `true` if `open` reads files with this extension, ignoring case; `false` for `null` |
 
 None of them returns `null`.

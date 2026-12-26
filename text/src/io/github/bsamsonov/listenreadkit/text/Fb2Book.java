@@ -188,7 +188,6 @@ final class Fb2Book extends Markup.Sink {
     void text(String value) {
         if (ignored > 0) return;
         if (inBody) {
-            taken += value.length();
             if (!meta && lang.isEmpty()) letters.add(value);
             if (!meta) paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
         } else if (!field.isEmpty()) {
@@ -227,6 +226,7 @@ final class Fb2Book extends Markup.Sink {
         if (paragraph.isEmpty()) return;
         Block block = paragraph.block(kind, level);
         if (kind == Block.HEADING && inSectionTitle) toc.add(new TocEntry(block.text, level, blocks.size()));
+        taken += block.text.length();
         blocks.add(block);
     }
 }

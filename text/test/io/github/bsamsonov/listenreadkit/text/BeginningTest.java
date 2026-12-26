@@ -34,6 +34,21 @@ final class BeginningTest {
                 "emma.html", 5, List.of("First words."));
         eq(List.of("First words.", "Second words."), texts(beginning("First words.\n\nSecond words.".getBytes(UTF_8), "emma.txt", 5)));
 
+        // Ends with a whole block, whatever tags are inside it; the space between the tags is not text
+        for (String[] styled : new String[][]{{"<html lang='en'>\n   <head><title>Emma</title></head>\n   <body>\n   <p>First <em>words</em>.</p><p>Second</p></body></html>", "emma.html"},
+                {String.format(FB2, "<lang>en</lang>").replace("<body>", "<body>\n     ").replace("<title><p>One</p></title>", "\n     ")
+                        .replace("First words", "First <emphasis>words</emphasis>"), "emma.fb2"}}) {
+            for (int characters : new int[]{1, 3, 8, 12}) same(styled[0].getBytes(UTF_8), styled[1], characters, List.of("First words."));
+        }
+        // However much is asked for, the contents are not looked at
+        byte[] badContents = zip(
+                "META-INF/container.xml", "<container><rootfiles><rootfile full-path='book.opf'/></rootfiles></container>",
+                "book.opf", "<package><metadata><title>Emma</title><language>en</language></metadata><manifest><item id='1' href='1.xhtml'/>"
+                        + "<item id='n' href='nav.xhtml' properties='nav'/></manifest><spine><itemref idref='1'/></spine></package>",
+                "1.xhtml", "<html><body><p>First words.</p></body></html>",
+                "nav.xhtml", "<?xml version='1.0' encoding='no-such'?><html><body><nav><ol><li><a href='1.xhtml'>One</a></li></ol></nav></body></html>");
+        for (int characters : new int[]{1000, Integer.MAX_VALUE}) eq(List.of("First words."), texts(beginning(badContents, "emma.epub", characters)));
+
         // The rest of the file is not read
         int[] read = {0};
         byte[] big = new String(fb2, UTF_8).replace("Third words.", "word ".repeat(1_000_000)).getBytes(UTF_8);

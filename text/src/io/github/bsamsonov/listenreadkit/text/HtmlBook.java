@@ -32,7 +32,7 @@ final class HtmlBook extends Markup.Sink {
     private static final Kind CITE = new Kind(Block.CITE, 0);
     private final ArrayDeque<Kind> kinds = new ArrayDeque<>();
     private final int limit;
-    /** The characters of the text met so far. */
+    /** The characters in the blocks added so far: the text ends with a whole block. */
     int taken;
     private int bold, italic;
     private boolean inHead, inTitle, bodyStarted;
@@ -144,7 +144,6 @@ final class HtmlBook extends Markup.Sink {
         if (inTitle) {
             if (standalone) title.append(value, 0);
         } else if (!inHead) {
-            taken += value.length();
             if (letters != null && lang.isEmpty()) letters.add(value);
             if (blocks != null) {
                 paragraph.append(value, (bold > 0 ? Block.BOLD : 0) | (italic > 0 ? Block.ITALIC : 0));
@@ -195,6 +194,8 @@ final class HtmlBook extends Markup.Sink {
 
     private void flush(Kind kind) {
         if (paragraph.isEmpty()) return;
-        blocks.add(paragraph.block(kind.type, kind.level));
+        Block block = paragraph.block(kind.type, kind.level);
+        taken += block.text.length();
+        blocks.add(block);
     }
 }

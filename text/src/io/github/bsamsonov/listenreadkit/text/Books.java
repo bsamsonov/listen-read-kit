@@ -95,12 +95,13 @@ public final class Books {
      * a text is like. The title, the authors and a declared language are those of the whole book. The contents are empty. A damage
      * further on in the file is not noticed. The caller closes the stream.
      *
-     * @param characters the text ends with the block that reaches so many, or a little later; a TXT book is read whole
+     * @param characters the text ends with the block that reaches so many; a TXT book comes whole. An HTML book that does not
+     *                   name its encoding is read to the end for it, but its text ends as asked
      * @throws IOException if the book cannot be read or is damaged
      */
     public static Book beginning(InputStream in, String fileName, int characters) throws IOException {
         if (characters <= 0) throw new IllegalArgumentException("characters: " + characters);
-        Book book = read(in, fileName, null, false, characters);
+        Book book = read(in, fileName, null, false, Math.min(characters, Integer.MAX_VALUE - 1));   // the largest one means the whole book
         return new Book(book.title, book.author, book.lang, book.blocks, List.of());
     }
 
