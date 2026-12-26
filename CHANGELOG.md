@@ -2,11 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.13.0 (unreleased)
+## 0.13.0 (2026-12-26)
 
 - `WordCard.setInsertsCopied` is removed, and with it the translation from ChatGPT that came to the card by itself. The card never looks at the
   clipboard again. The ChatGPT button stays, and so does the short translation to copy in its answer: paste it with the pencil.
   Own translations made that way before stay.
+- The question of the word card to ChatGPT is half as long: two sentences a reader takes in at a glance.
 
 ### What an app has to do
 
