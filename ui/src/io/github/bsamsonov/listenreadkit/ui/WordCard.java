@@ -672,6 +672,7 @@ public final class WordCard extends LinearLayout {
                 new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         undo = ownButton(R.string.kit_undo, this::undoCopied);
         undo.setMinimumWidth(dp(88));
+        undo.setPadding(dp(16), 0, dp(16), 0);
         heading.addView(undo, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return heading;
     }
