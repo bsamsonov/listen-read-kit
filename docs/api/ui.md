@@ -445,6 +445,7 @@ books in the order to show, and searches and sorts them itself, see [`BookList`]
 | `query()`, `onQuery(Runnable)` | The text of the search as typed, and its changes. Filter the books and call `setRows` |
 | `setSort(offered, selected, changed)` | The sort menu. `changed` gets another order after a tap in the menu: sort the books and call `setRows`. The view does not store the choice |
 | `setFolder(String text, String note)` | The line under the header, with the sort order after `text`, and a note under it. Either may be empty |
+| `setFolderAction(int label, Runnable action)` | While `text` of `setFolder` is not empty, the line is a row to tap: an icon, the folder, the order under it, and the label, for example "Choose folder" |
 | `setMessage(CharSequence)` | A message above the books. Empty hides it |
 | `setSearchable(boolean)` | `false` hides the search and the sort button, for a list without books |
 | `addAction(int icon, int description, Runnable)` | Adds an icon to the header and returns its view |

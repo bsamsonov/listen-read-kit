@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.11.0 (2026-12-26)
+
+- `BookListView.setFolderAction` makes the folder above the books a row to tap, with an icon and the label of the action, in place of an
+  icon without words in the header. Without the call the screen is as before.
+
+### What an app has to do
+
+- Nothing.
+
 ## 0.10.0 (2026-12-25)
 
 - `tools/check_app.py` checks the sources of an app: it uses no internal class of the kit and forwards to the word card what the card

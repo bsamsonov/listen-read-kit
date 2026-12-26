@@ -174,6 +174,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.BookListView extends and
     public void onQuery(Runnable)
     public String query()
     public void setFolder(String, String)
+    public void setFolderAction(int, Runnable)
     public void setMessage(CharSequence)
     public void setRows(java.util.List<io.github.bsamsonov.listenreadkit.ui.BookListView.Row>)
     public void setSearchable(boolean)
