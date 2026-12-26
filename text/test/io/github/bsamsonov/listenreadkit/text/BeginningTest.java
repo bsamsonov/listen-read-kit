@@ -40,6 +40,8 @@ final class BeginningTest {
                         .replace("First words", "First <emphasis>words</emphasis>"), "emma.fb2"}}) {
             for (int characters : new int[]{1, 3, 8, 12}) same(styled[0].getBytes(UTF_8), styled[1], characters, List.of("First words."));
         }
+        same(String.format(FB2, "<lang>en</lang>").replace("<title><p>One</p></title>", "First words.<empty-line/>").getBytes(UTF_8),
+                "emma.fb2", 12, List.of("First words."));
         // However much is asked for, the contents are not looked at
         byte[] badContents = zip(
                 "META-INF/container.xml", "<container><rootfiles><rootfile full-path='book.opf'/></rootfiles></container>",

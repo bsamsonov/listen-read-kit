@@ -86,7 +86,7 @@ final class Fb2Book extends Markup.Sink {
                 if (inTitle || inCell) paragraph.append(" ", 0);
                 else {
                     flush();
-                    if (!meta && (blocks.isEmpty() || blocks.get(blocks.size() - 1).kind != Block.EMPTY))
+                    if (!meta && !done() && (blocks.isEmpty() || blocks.get(blocks.size() - 1).kind != Block.EMPTY))
                         blocks.add(new Block(Block.EMPTY, 0, "", new int[0]));
                 }
             }
