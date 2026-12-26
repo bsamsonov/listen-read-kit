@@ -1,6 +1,7 @@
 package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.anki.AnkiDroid;
+import io.github.bsamsonov.listenreadkit.core.AnkiButton;
 import io.github.bsamsonov.listenreadkit.core.AnkiResult;
 import io.github.bsamsonov.listenreadkit.core.Card;
 import io.github.bsamsonov.listenreadkit.core.CardTranslations;
@@ -18,7 +19,6 @@ import io.github.bsamsonov.listenreadkit.core.WordActions;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 import io.github.bsamsonov.listenreadkit.core.WordParts;
 import io.github.bsamsonov.listenreadkit.core.Words;
-import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -85,7 +85,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * The lower half of the screen: senses of the tapped word, marked in the text above. The chosen senses (the first one unless
- * the owner taps others) go to Anki and to words.tsv. Main thread only; the dictionary and saving work on their own threads.
+ * the owner taps others) go to AnkiDroid. Main thread only; the dictionary and saving work on their own threads.
  */
 public final class WordCard extends LinearLayout {
     public static final int REQ_ANKI = 3;
@@ -100,7 +100,7 @@ public final class WordCard extends LinearLayout {
 
     /** What one app differs in; {@link #builder()} requires every value except ownExportName, modelNames and saveIsMain. */
     public static final class Config {
-        private final String defaultDeck, modelName, tags, exportName, ownExportName;
+        private final String defaultDeck, modelName, tags, ownExportName;
         private final UnaryOperator<String> modelNames;
         private final int closeLabel;
         private final boolean saveIsMain;
@@ -109,7 +109,6 @@ public final class WordCard extends LinearLayout {
             defaultDeck = required(b.defaultDeck, "defaultDeck");
             modelName = required(b.modelName, "modelName");
             tags = required(b.tags, "tags");
-            exportName = required(b.exportName, "exportName");
             ownExportName = b.ownExportName;
             modelNames = b.modelNames;
             if (b.closeLabel == 0) throw new IllegalStateException("WordCard.Config: closeLabel is not set");
@@ -132,13 +131,12 @@ public final class WordCard extends LinearLayout {
             return own == null ? TargetLang.model(modelName, lang) : own;
         }
         public String tags() { return tags; }
-        public String exportName() { return exportName; }
         public String ownExportName() { return ownExportName; }
         public int closeLabel() { return closeLabel; }
         public boolean saveIsMain() { return saveIsMain; }
 
         public static final class Builder {
-            private String defaultDeck, modelName, tags, exportName, ownExportName;
+            private String defaultDeck, modelName, tags, ownExportName;
             private UnaryOperator<String> modelNames;
             private int closeLabel;
             private boolean saveIsMain;
@@ -157,8 +155,6 @@ public final class WordCard extends LinearLayout {
             public Builder modelNames(UnaryOperator<String> byLang) { modelNames = byLang; return this; }
             /** Anki tags, separated by spaces. */
             public Builder tags(String value) { tags = value; return this; }
-            /** The name of the copy of words.tsv in Downloads. */
-            public Builder exportName(String value) { exportName = value; return this; }
             /** The optional name of the copy of own_translations.tsv in Downloads. */
             public Builder ownExportName(String value) { ownExportName = value; return this; }
             /** The string resource of the button that closes the card. */
@@ -221,12 +217,10 @@ public final class WordCard extends LinearLayout {
     private WordDict.Entry entry;
     /** The reader has tapped a sense of this card. */
     private boolean manuallyChosen;
-    private boolean ankiAvailable, fileOnly;
+    private final AnkiButton toAnki = new AnkiButton();
     /** The word has been saved; a late translation must not replace the card. */
     private boolean saved;
     private int saving;
-    /** A selected phrase without a translation cannot be saved. */
-    private boolean unknownPhrase;
     private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
     private String dictionaryError;
@@ -244,7 +238,7 @@ public final class WordCard extends LinearLayout {
     /** The own translation the edit may replace, null if there is none. */
     private WordDict.Entry ownBeforeEdit;
     private boolean correctedBeforeEdit;
-    private boolean editsRows, saveBeforeEdit;
+    private boolean editsRows;
     private int scrollBeforeEdit;
     private TranslationSource.Result pendingSupplement;
     private TranslationSource.Result shownSupplement;
@@ -355,6 +349,7 @@ public final class WordCard extends LinearLayout {
         LinearLayout actions = new LinearLayout(activity);
         boolean saveIsMain = config.saveIsMain();
         add = Ui.bigButton(activity, saveIsMain, colors);
+        add.setText(R.string.kit_to_anki);
         fitOneLine(add);
         add.setOnClickListener(v -> { Ui.buzz(v); add(); });
         LayoutParams third = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, saveIsMain ? 2 : 1);
@@ -432,7 +427,6 @@ public final class WordCard extends LinearLayout {
 
     private void openOwnTranslation(boolean focus) {
         scrollBeforeEdit = scroll.getScrollY();
-        saveBeforeEdit = add.isEnabled();
         editsRows = focus;
         TranslationEdit opened = new TranslationEdit(words.word(), chosen.isEmpty() ? null : entry,
                 chosen, dictionaryEntries, ownEntries, parts);
@@ -490,10 +484,8 @@ public final class WordCard extends LinearLayout {
     }
 
     private void updateSave() {
-        boolean changed = hasEditedText();
-        boolean translated = changed && !ownText().isEmpty();
-        add.setText(saveLabel(fileOnly && !translated));
-        if (typing()) add.setEnabled(changed ? translated : saveBeforeEdit);
+        add.setVisibility(toAnki.visible() ? VISIBLE : GONE);   // the other button takes its room
+        add.setEnabled(!dictionaryPending && toAnki.enabled(!chosen.isEmpty(), hasEditedText(), ownText()));
     }
 
     private void copyOwnTranslation() {
@@ -625,7 +617,6 @@ public final class WordCard extends LinearLayout {
         senses.setVisibility(VISIBLE);
         updatePencil();
         updateActions();
-        add.setEnabled(saveBeforeEdit);
         updateSave();
     }
 
@@ -663,16 +654,8 @@ public final class WordCard extends LinearLayout {
 
     /** AnkiDroid may be installed or removed while the app runs. */
     private void checkAnki() {
-        ankiAvailable = AnkiDroid.isAvailable(activity);
+        toAnki.available(AnkiDroid.isAvailable(activity));
         updateSave();
-    }
-
-    private int saveLabel() {
-        return saveLabel(fileOnly);
-    }
-
-    private int saveLabel(boolean fileOnly) {
-        return WordActions.toAnki(ankiAvailable, fileOnly) ? R.string.kit_to_anki : R.string.kit_to_file;
     }
 
     /** For the host's {@code onStart}: look for AnkiDroid again and resume the translation source. */
@@ -728,8 +711,7 @@ public final class WordCard extends LinearLayout {
         correctedSenses.clear();
         pendingSupplement = null;
         updatePencil();
-        unknownPhrase = w.isPhrase();
-        fileOnly = false;
+        toAnki.changed();
         saved = false;
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
@@ -737,7 +719,6 @@ public final class WordCard extends LinearLayout {
         fillTranslate(false);
         message(activity.getString(R.string.kit_dict_loading));
         checkAnki();
-        add.setEnabled(false);
         setVisibility(VISIBLE);
         buttons.setVisibility(VISIBLE);
         Context app = activity.getApplicationContext();
@@ -853,10 +834,7 @@ public final class WordCard extends LinearLayout {
             if (selected != null && !selected.senses.isEmpty()) toggle(selected, selected.senses.get(0));
             message(error != null ? error : "");
             fillTranslate(false);
-            unknownPhrase = false;
-            fileOnly = false;
-            add.setText(saveLabel());
-            add.setEnabled(!chosen.isEmpty());
+            updateSave();
             if (supplement != null) addSupplement(supplement);
             updatePencil();
             return;
@@ -921,9 +899,9 @@ public final class WordCard extends LinearLayout {
         dictionaryPending = true;
         resetEntries();
         pendingSupplement = null;
-        unknownPhrase = w.isPhrase();
+        toAnki.changed();
         saved = false;
-        add.setEnabled(false);
+        updateSave();
         updatePencil();
         WORKER.execute(() -> {
             boolean removed = false;
@@ -994,20 +972,17 @@ public final class WordCard extends LinearLayout {
     private void showNotFound(String error, TranslationSource.Result doubtful) {
         showsParts = !parts.isEmpty() || doubtful != null;
         message(error != null ? error : activity.getString(!parts.isEmpty() && doubtful == null ? R.string.kit_in_parts : R.string.kit_not_in_dict));
-        unknownPhrase = words.isPhrase();
         TextView hint = null;
         if (error == null) {
             fillTranslate(true);
-            if (!unknownPhrase) {
+            if (!words.isPhrase()) {
                 hint = text(14);
                 hint.setText(R.string.kit_select_phrase_hint);
                 hint.setTextColor(colors.muted);
                 hint.setPadding(0, dp(8), 0, 0);
             }
         }
-        fileOnly = !unknownPhrase;
-        add.setText(saveLabel());
-        add.setEnabled(!unknownPhrase);
+        updateSave();
         senses.removeAllViews();
         if (doubtful != null) {
             addEntry(senses, doubtful.entry(), true);
@@ -1056,10 +1031,7 @@ public final class WordCard extends LinearLayout {
         }
         lookup = started;
         if (started.loadingMessage() != null) message(started.loadingMessage());
-        // A single word can go to the file while the source is slow; a phrase needs its translation first.
-        fileOnly = !unknownPhrase;
-        add.setText(saveLabel());
-        add.setEnabled(fileOnly);
+        updateSave();
     }
 
     private void cancelLookup() {
@@ -1130,8 +1102,7 @@ public final class WordCard extends LinearLayout {
         addEntry(supplementSection, result, true);
         if (supplement.attribution() != null) supplementSection.addView(attribution(supplement.attribution()));
         senses.addView(supplementSection, topOwnCount);
-        if (chosenBefore && supplement.doubtful()) add.setEnabled(!chosen.isEmpty());
-        else if (chosenBefore) toggle(result, result.senses.get(0));
+        if (chosenBefore && !supplement.doubtful()) toggle(result, result.senses.get(0));
         scroll.scrollTo(0, 0);
     }
 
@@ -1150,10 +1121,7 @@ public final class WordCard extends LinearLayout {
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
         updatePencil();
         message("");
-        unknownPhrase = false;
-        fileOnly = false;
-        add.setText(saveLabel());
-        add.setEnabled(!chosen.isEmpty());
+        updateSave();
     }
 
     private TextView attribution(CharSequence translatorLabel) {
@@ -1172,21 +1140,16 @@ public final class WordCard extends LinearLayout {
         for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
             r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.filled(activity, colors.selected, 10) : null);
         }
-        if (showsParts) {   // with no part chosen it is the word itself that is saved, to the file
-            fileOnly = chosen.isEmpty();
-            if (fileOnly) entry = null;
-            add.setText(saveLabel());
-        }
-        add.setEnabled(showsParts || !chosen.isEmpty());
+        if (showsParts && chosen.isEmpty()) entry = null;   // the next choice starts from the word itself
+        toAnki.changed();
+        updateSave();
     }
 
     // ---------------------------------------------------------------- buttons
 
     private void add() {
         if (words == null) return;
-        boolean translated = hasEditedText() ? !ownText().isEmpty() : !chosen.isEmpty();
-        if (translated && ankiAvailable && !AnkiDroid.hasPermission(activity) && !asked) {
-            asked = true;
+        if (!AnkiDroid.hasPermission(activity)) {
             waiting = cardId;
             activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onRequestPermissionsResult()
@@ -1194,14 +1157,12 @@ public final class WordCard extends LinearLayout {
         save();
     }
 
-    /** The system asks once per start of the app; after a refusal words still go to the file. */
-    private boolean asked;
     /** The card whose word waits for the answer; 0 if none does. */
     private int waiting;
 
     /**
      * For the host's {@code onRequestPermissionsResult}, with any request code: after the question about AnkiDroid
-     * the word is saved, after a refusal to the file only.
+     * the word is sent; after a refusal the card tells why it is not in Anki.
      */
     public void onRequestPermissionsResult(int requestCode) {
         if (requestCode != REQ_ANKI || waiting == 0) return;   // the host may use the same code for its own request
@@ -1214,7 +1175,7 @@ public final class WordCard extends LinearLayout {
         Words w = words;
         if (w == null || dictionaryPending || !add.isEnabled()) return;
         leaveField();
-        if (unknownPhrase) return;
+        if (chosen.isEmpty()) return;
         int mine = cardId;
         List<String> translations = new ArrayList<>();
         for (WordDict.Sense s : chosen) translations.add(s.translations);
@@ -1223,25 +1184,37 @@ public final class WordCard extends LinearLayout {
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),
                 TargetLang.defaultDeck(config.defaultDeck(), card.lang));
-        boolean available = ankiAvailable;
         cancelLookup();
         saved = true;
         int turn = ++saving;
-        add.setEnabled(false);
+        toAnki.sent();
+        updateSave();
         message(activity.getString(R.string.kit_adding));
-        if (typing()) saveBeforeEdit = false;   // the empty field stays open after a file-only save
         boolean corrected = chosen.size() == 1 && correctedSenses.contains(chosen.get(0));
         SAVER.execute(() -> {
-            Told told = save(app, card, deck, available, corrected);
+            String model = config.modelName(card.lang);
+            AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
+            String text = told(app, result, deck, model, corrected);
             main.post(() -> {
                 // The next saving of the same card tells for itself.
                 if (words != w || cardId != mine || saving != turn) return;
-                if (told.anki() == null || WordActions.tells(told.anki(), !saved)) message(told.text());
+                toAnki.answered(result);
+                checkAnki();
+                if (WordActions.tells(result, !saved)) message(text);
             });
         });
     }
 
-    public static File wordsFile(Context c) { return new File(c.getExternalFilesDir(null), "words.tsv"); }
+    private static String told(Context c, AnkiResult result, String deck, String model, boolean corrected) {
+        return switch (result) {
+            case ADDED -> c.getString(R.string.kit_added, deck);
+            case DUPLICATE -> c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate);
+            case NO_ANKIDROID -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_no_ankidroid));
+            case NO_PERMISSION -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_no_permission));
+            case NOTE_TYPE_CHANGED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_note_type_changed, model));
+            case FAILED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_anki_failed));
+        };
+    }
 
     public static File ownFile(Context c) { return new File(c.getExternalFilesDir(null), "own_translations.tsv"); }
 
@@ -1265,54 +1238,8 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    /** What to tell the reader; {@code anki} is null if AnkiDroid was not asked. */
-    private record Told(String text, AnkiResult anki) {}
-
-    private Told save(Context c, Card card, String deck, boolean ankiAvailable, boolean corrected) {
-        File file = wordsFile(c);
-        WordsTsv.Saved saved;
-        try {
-            saved = new WordsTsv(file).add(card, LocalDate.now());
-        } catch (IOException e) {
-            Log.e(TAG, "words.tsv: " + Trace.of(e));
-            return new Told(c.getString(R.string.kit_not_saved, why(c, e)), null);
-        }
-        String copy = export(c, config.exportName(), false, out -> Files.copy(file.toPath(), out));
-        if (card.translation.isEmpty()) return new Told(onlyFile(c, saved, copy, c.getString(R.string.kit_no_translation)), null);
-        if (!ankiAvailable) return new Told(onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid)), null);
-        String model = config.modelName(card.lang);
-        AnkiResult result = new AnkiDroid(c, deck, model, config.tags(), card.lang).add(card);
-        return new Told(switch (result) {
-            case ADDED -> withOther(c, saved, c.getString(R.string.kit_added, deck));
-            case DUPLICATE -> withOther(c, saved, c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate));
-            case NO_ANKIDROID -> onlyFile(c, saved, copy, c.getString(R.string.kit_no_ankidroid));
-            case NO_PERMISSION -> onlyFile(c, saved, copy, c.getString(R.string.kit_no_permission));
-            case NOTE_TYPE_CHANGED -> onlyFile(c, saved, copy, c.getString(R.string.kit_note_type_changed, model));
-            case FAILED -> onlyFile(c, saved, copy, c.getString(R.string.kit_anki_failed));
-        }, result);
-    }
-
-    /** The file keeps the first translation of a word: the owner must know that this one is not there. */
-    private static String withOther(Context c, WordsTsv.Saved saved, String result) {
-        return saved.outcome() == WordsTsv.Outcome.OTHER ? result + ". " + inFile(c, saved) : result;
-    }
-
-    private static String inFile(Context c, WordsTsv.Saved saved) {
-        if (saved.outcome() == WordsTsv.Outcome.SAME) return c.getString(R.string.kit_file_same);
-        String t = saved.translation();
-        return c.getString(R.string.kit_file_other, t.length() > 120 ? t.substring(0, 119) + "…" : t);
-    }
-
-    private static String onlyFile(Context c, WordsTsv.Saved saved, String copy, String why) {
-        if (saved.outcome() == WordsTsv.Outcome.SAME || saved.outcome() == WordsTsv.Outcome.OTHER) {
-            return c.getString(R.string.kit_not_in_anki, inFile(c, saved), why);
-        }
-        return copy == null ? c.getString(R.string.kit_only_file_inside, why)
-                : c.getString(R.string.kit_only_file, copy, why);
-    }
-
     /**
-     * A copy in Downloads, for the import of AnkiDroid: other apps can't open a file in Android/data.
+     * A copy in Downloads: other apps can't open a file in Android/data.
      * Returns the name of the copy, null if there is none.
      */
     private String export(Context c, String exportName, boolean ownCopy, DownloadsCopy.Content content) {

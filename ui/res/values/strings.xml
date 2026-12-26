@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kit_to_anki">To Anki</string>
-    <string name="kit_to_file">To file</string>
     <string name="kit_translate_word">Translate word</string>
     <string name="kit_translate_phrase">Translate phrase</string>
     <string name="kit_translate_sentence">Translate sentence</string>
@@ -24,30 +23,22 @@
     <string name="kit_adding">Adding…</string>
     <string name="kit_added">Added: %s</string>
     <string name="kit_duplicate">Already in Anki</string>
-    <string name="kit_only_file">Saved only to the file %1$s in Downloads: %2$s</string>
-    <string name="kit_only_file_inside">Saved only inside the app: %s</string>
-    <string name="kit_file_same">Already in the file</string>
-    <string name="kit_file_other">The file already has it as “%s”</string>
-    <string name="kit_not_in_anki">%1$s. Not added to Anki: %2$s</string>
+    <string name="kit_not_added">Not added: %s</string>
     <string name="kit_no_ankidroid">AnkiDroid not found</string>
     <string name="kit_no_permission">no access to AnkiDroid</string>
     <string name="kit_anki_failed">AnkiDroid error</string>
-    <string name="kit_note_type_changed">the note type “%1$s” was changed. In AnkiDroid restore its fields and both card types, or rename it; then transfer the words in the settings</string>
-    <string name="kit_no_translation">no translation</string>
+    <string name="kit_note_type_changed">the note type “%1$s” was changed. In AnkiDroid restore its fields and both card types, or rename it; then tap “To Anki” again</string>
     <string name="kit_not_saved">Not saved: %s</string>
     <string name="kit_no_space">no free space on the phone</string>
     <string name="kit_file_trouble">the app could not use its file</string>
     <string name="kit_dict_unread">The dictionary did not open: %s</string>
     <string name="kit_no_translator">Google Translate is not installed</string>
     <string name="kit_no_chatgpt">ChatGPT is not available</string>
-    <string name="kit_settings_transfer_result">Added %1$d, already in Anki %2$d, skipped %3$d</string>
-    <string name="kit_settings_transfer_stopped">Stopped: AnkiDroid did not accept a word. Added %1$d, already in Anki %2$d, skipped %3$d</string>
-    <string name="kit_settings_transfer_failed">Could not transfer saved words to Anki.</string>
     <string name="kit_settings">Settings</string>
     <string name="kit_back">Back</string>
     <string name="kit_settings_anki">Anki</string>
-    <string name="kit_settings_transfer_about">Words saved to the file go to the deck; those already in Anki are skipped.</string>
-    <string name="kit_settings_anki_no_access">AnkiDroid will ask for access.</string>
+    <string name="kit_settings_install_anki">Save words to Anki</string>
+    <string name="kit_settings_install_anki_about">Install AnkiDroid, a free app for flashcards</string>
     <string name="kit_settings_appearance">Appearance</string>
     <string name="kit_settings_theme">Theme</string>
     <string name="kit_theme_system">System</string>
@@ -60,9 +51,6 @@
     <string name="kit_font_larger">Increase text size</string>
     <string name="kit_settings_deck">Deck</string>
     <string name="kit_settings_deck_required">Enter a deck name</string>
-    <string name="kit_settings_word_count">Words in file: %d</string>
-    <string name="kit_settings_word_count_failed">Could not read the words file.</string>
-    <string name="kit_settings_transfer">Transfer to Anki</string>
     <string name="kit_settings_translation">Translation</string>
     <string name="kit_settings_language">Translation language</string>
     <string name="kit_language_note">Russian is built in. The other dictionaries are downloaded once from GitHub and then work offline. They come from Wiktionary (via WikDict; Ukrainian via Kaikki), licensed under CC BY-SA 4.0. Each language has its own Anki deck.</string>

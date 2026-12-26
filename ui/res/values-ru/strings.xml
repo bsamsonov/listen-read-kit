@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kit_to_anki">В Anki</string>
-    <string name="kit_to_file">В файл</string>
     <string name="kit_translate_word">Перевести слово</string>
     <string name="kit_translate_phrase">Перевести фразу</string>
     <string name="kit_translate_sentence">Перевести предложение</string>
@@ -23,30 +22,22 @@
     <string name="kit_adding">Добавляю…</string>
     <string name="kit_added">Добавлено: %s</string>
     <string name="kit_duplicate">Уже есть в Anki</string>
-    <string name="kit_only_file">Сохранено только в файл %1$s в «Загрузках»: %2$s</string>
-    <string name="kit_only_file_inside">Сохранено только внутри приложения: %s</string>
-    <string name="kit_file_same">Уже есть в файле</string>
-    <string name="kit_file_other">В файле уже есть перевод «%s»</string>
-    <string name="kit_not_in_anki">%1$s. В Anki не добавлено: %2$s</string>
+    <string name="kit_not_added">Не добавлено: %s</string>
     <string name="kit_no_ankidroid">AnkiDroid не найден</string>
     <string name="kit_no_permission">нет доступа к AnkiDroid</string>
     <string name="kit_anki_failed">ошибка AnkiDroid</string>
-    <string name="kit_note_type_changed">тип заметки «%1$s» изменён. Верните в AnkiDroid его поля и оба типа карточек или переименуйте его; затем перенесите слова из настроек</string>
-    <string name="kit_no_translation">нет перевода</string>
+    <string name="kit_note_type_changed">тип заметки «%1$s» изменён. Верните в AnkiDroid его поля и оба типа карточек или переименуйте его; затем снова нажмите «В Anki»</string>
     <string name="kit_not_saved">Не сохранено: %s</string>
     <string name="kit_no_space">на телефоне нет места</string>
     <string name="kit_file_trouble">приложение не смогло открыть свой файл</string>
     <string name="kit_dict_unread">Словарь не открылся: %s</string>
     <string name="kit_no_translator">Google Переводчик не установлен</string>
     <string name="kit_no_chatgpt">ChatGPT недоступен</string>
-    <string name="kit_settings_transfer_result">Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
-    <string name="kit_settings_transfer_stopped">Перенос прерван: AnkiDroid не принял слово. Добавлено %1$d, уже были %2$d, пропущено %3$d</string>
-    <string name="kit_settings_transfer_failed">Не удалось перенести сохранённые слова в Anki.</string>
     <string name="kit_settings">Настройки</string>
     <string name="kit_back">Назад</string>
     <string name="kit_settings_anki">Anki</string>
-    <string name="kit_settings_transfer_about">Слова, сохранённые в файл, уйдут в колоду; те, что уже есть в Anki, пропускаются.</string>
-    <string name="kit_settings_anki_no_access">AnkiDroid попросит доступ.</string>
+    <string name="kit_settings_install_anki">Сохранять слова в Anki</string>
+    <string name="kit_settings_install_anki_about">Установите AnkiDroid — бесплатное приложение с карточками</string>
     <string name="kit_settings_appearance">Оформление</string>
     <string name="kit_settings_theme">Тема</string>
     <string name="kit_theme_system">Системная</string>
@@ -59,9 +50,6 @@
     <string name="kit_font_larger">Увеличить размер текста</string>
     <string name="kit_settings_deck">Колода</string>
     <string name="kit_settings_deck_required">Введите название колоды</string>
-    <string name="kit_settings_word_count">Слов в файле: %d</string>
-    <string name="kit_settings_word_count_failed">Не удалось прочитать файл слов.</string>
-    <string name="kit_settings_transfer">Перенести в Anki</string>
     <string name="kit_settings_translation">Перевод</string>
     <string name="kit_settings_language">Язык перевода</string>
     <string name="kit_language_note">Русский словарь встроен. Остальные один раз скачиваются с GitHub и дальше работают без сети. Они сделаны из Викисловаря (через WikDict, украинский — через Kaikki), лицензия CC BY-SA 4.0. У каждого языка своя колода Anki.</string>

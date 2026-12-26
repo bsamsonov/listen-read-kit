@@ -5,13 +5,12 @@ import io.github.bsamsonov.listenreadkit.core.DictInfo;
 import io.github.bsamsonov.listenreadkit.core.SettingsSections;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.TextSize;
-import io.github.bsamsonov.listenreadkit.core.WordTransfer;
-import io.github.bsamsonov.listenreadkit.core.WordsTsv;
 
 import android.app.AlertDialog;
-import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -23,30 +22,19 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import java.io.IOException;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 /** Shared settings screen. The host supplies the sections, text size and Anki configuration. */
 public abstract class SettingsActivity extends ThemedActivity {
-    private static final ExecutorService ANKI_WORKER = Executors.newSingleThreadExecutor();
-
-    private record Transfer(CompletableFuture<WordTransfer.Counts> result) {}
+    private static final String ANKIDROID = "com.ichi2.anki";
 
     private SharedPreferences settings;
-    private TextView deckValue, wordCount, ankiStatus, transferStatus;
-    private View deckRow;
-    private Button transferButton;
+    private TextView deckValue;
+    private View deckRow, installRow;
     private TextView languageValue;
     private TranslationSettings translationControls;
-    private Transfer transfer;
-    private boolean transferring, asked;
 
     protected abstract SettingsSections sections();
     protected abstract float textSizeSp();
@@ -92,14 +80,6 @@ public abstract class SettingsActivity extends ThemedActivity {
         root.setBackgroundColor(getColor(R.color.kit_background));
         setContentView(root);
         Ui.systemBars(getWindow());
-
-        if (transferStatus != null) {
-            if (saved != null) {
-                transferStatus.setText(saved.getCharSequence("transferStatus"));
-                asked = saved.getBoolean("asked");
-            }
-            if (getLastNonConfigurationInstance() instanceof Transfer running) watchTransfer(running);
-        }
     }
 
     private TextView label(int text, int size, int color) {
@@ -222,21 +202,20 @@ public abstract class SettingsActivity extends ThemedActivity {
         deckValue = label(0, 16, R.color.kit_muted);
         deckRow = settingRow(R.string.kit_settings_deck, deckValue, this::chooseDeck);
         content.addView(deckRow);
-        wordCount = label(0, 18, R.color.kit_text);
-        wordCount.setGravity(Gravity.CENTER_VERTICAL);
-        wordCount.setMinHeight(Ui.dp(this, 56));
-        content.addView(wordCount);
-        ankiStatus = label(0, 15, R.color.kit_muted);
-        content.addView(ankiStatus);
-        transferButton = Ui.bigButton(this, false);
-        transferButton.setMaxLines(2);
-        transferButton.setText(R.string.kit_settings_transfer);
-        transferButton.setOnClickListener(v -> requestTransfer());
-        content.addView(transferButton, MATCH_PARENT, Ui.dp(this, 64));
-        transferStatus = label(0, 15, R.color.kit_muted);
-        transferStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        transferStatus.setPadding(0, Ui.dp(this, 8), 0, 0);
-        content.addView(transferStatus);
+        TextView install = label(R.string.kit_settings_install_anki_about, 16, R.color.kit_muted);
+        installRow = settingRow(R.string.kit_settings_install_anki, install, this::installAnki);
+        content.addView(installRow);
+    }
+
+    private void installAnki() {
+        for (String page : new String[]{"market://details?id=", "https://play.google.com/store/apps/details?id="}) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(page + ANKIDROID)));
+                return;
+            } catch (ActivityNotFoundException e) {
+                // no app store: its page in a browser
+            }
+        }
     }
 
     private String deck(String lang) {
@@ -282,92 +261,14 @@ public abstract class SettingsActivity extends ThemedActivity {
         super.onResume();
         if (Dicts.available(this)) Dicts.listen(this::updateLanguage);
         updateLanguage();   // the dictionary or translation controls may have changed meanwhile
-        if (transferButton == null) return;
-        try {
-            int count = new WordsTsv(WordCard.wordsFile(this)).read().cards().size();
-            wordCount.setText(getString(R.string.kit_settings_word_count, count));
-        } catch (IOException error) {
-            wordCount.setText(R.string.kit_settings_word_count_failed);
-        }
-        updateAnkiControls();
+        if (deckRow == null) return;
+        boolean available = AnkiDroid.isAvailable(this);   // it may have been installed meanwhile
+        deckRow.setVisibility(available ? View.VISIBLE : View.GONE);
+        installRow.setVisibility(available ? View.GONE : View.VISIBLE);
     }
 
     @Override protected void onPause() {
         super.onPause();
         if (Dicts.available(this)) Dicts.listen(null);
     }
-
-    private void updateAnkiControls() {
-        boolean available = AnkiDroid.isAvailable(this);
-        int message = !available ? R.string.kit_no_ankidroid
-                : AnkiDroid.hasPermission(this) ? R.string.kit_settings_transfer_about : R.string.kit_settings_anki_no_access;
-        ankiStatus.setText(message);
-        transferButton.setVisibility(available ? View.VISIBLE : View.GONE);
-        transferButton.setEnabled(!transferring);
-        deckRow.setEnabled(!transferring);
-        transferStatus.setVisibility(transferStatus.length() == 0 ? View.GONE : View.VISIBLE);
-    }
-
-    private void requestTransfer() {
-        if (transferring || !AnkiDroid.isAvailable(this)) return;
-        if (AnkiDroid.hasPermission(this)) {
-            startTransfer();
-        } else if (!asked) {
-            asked = true;
-            requestPermissions(new String[]{AnkiDroid.PERMISSION}, WordCard.REQ_ANKI);
-        } else {
-            updateAnkiControls();
-        }
-    }
-
-    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
-        super.onRequestPermissionsResult(request, permissions, grants);
-        // Only the answer to our own question starts a transfer: a host may use the same code
-        if (request != WordCard.REQ_ANKI || transferButton == null || !asked) return;
-        asked = false;
-        if (AnkiDroid.hasPermission(this)) startTransfer();
-        else updateAnkiControls();
-    }
-
-    private void startTransfer() {
-        Context app = getApplicationContext();
-        Map<String, ?> saved = settings.getAll();
-        WordCard.Config config = wordCardConfig();
-        watchTransfer(new Transfer(CompletableFuture.supplyAsync(() -> {
-            try {
-                return WordTransfer.toAnki(WordCard.wordsFile(app), card -> {
-                    String deck = TargetLang.deck(saved, config.defaultDeck(), card.lang);
-                    return new AnkiDroid(app, deck, config.modelName(card.lang),
-                            config.tags(), card.lang).add(card);
-                });
-            } catch (IOException error) {
-                throw new CompletionException(error);
-            }
-        }, ANKI_WORKER)));
-    }
-
-    private void watchTransfer(Transfer running) {
-        transfer = running;
-        transferring = true;
-        transferStatus.setText(R.string.kit_adding);
-        updateAnkiControls();
-        running.result().whenComplete((counts, error) -> runOnUiThread(() -> {
-            if (transfer != running || isDestroyed() || isFinishing()) return;
-            transferring = false;
-            transferStatus.setText(error != null ? getText(R.string.kit_settings_transfer_failed)
-                    : getString(counts.stopped() ? R.string.kit_settings_transfer_stopped : R.string.kit_settings_transfer_result,
-                            counts.added(), counts.duplicates(), counts.skipped()));
-            updateAnkiControls();
-        }));
-    }
-
-    @Override protected void onSaveInstanceState(Bundle state) {
-        super.onSaveInstanceState(state);
-        if (transferStatus != null) {
-            state.putBoolean("asked", asked);
-            if (!transferring) state.putCharSequence("transferStatus", transferStatus.getText());
-        }
-    }
-
-    @Override public Object onRetainNonConfigurationInstance() { return transfer; }
 }
