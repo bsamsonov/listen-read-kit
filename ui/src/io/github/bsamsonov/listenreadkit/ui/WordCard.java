@@ -257,6 +257,8 @@ public final class WordCard extends LinearLayout {
     private View undo;
     private TranslationSource.Result pendingSupplement;
     private TranslationSource.Result shownSupplement;
+    /** The answer from the network which is all the card has. */
+    private TranslationSource.Result shownOnline;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
     private WordDict.Entry supplementEntry;
     private LinearLayout supplementSection;
@@ -517,6 +519,7 @@ public final class WordCard extends LinearLayout {
         if (!typing()) return;
         String text = edit.store(ownText());
         if (text == null) return;
+        askedChatGpt = 0;
         forgetCopied();
         String word = edit.word(), target = lang;
         WordDict.Entry previous = CardTranslations.find(word, ownEntries);
@@ -605,9 +608,9 @@ public final class WordCard extends LinearLayout {
 
     // ---------------------------------------------------------------- the translation copied in ChatGPT
 
-    /** What Undo needs: the entry made of the copied text, the own translation before it and the choice before it. */
+    /** What Undo needs: the entry made of the copied text; the own translation, the choice and the answer from the network before it. */
     private record Copied(WordDict.Entry made, UnsavedTranslations.Edit stored, WordDict.Entry before, boolean corrected,
-            WordDict.Entry entry, List<WordDict.Sense> chosen) {}
+            WordDict.Entry entry, List<WordDict.Sense> chosen, TranslationSource.Result online) {}
 
     /** Only an app with the focus may look at the clipboard: when the reader is back, {@code onStart} is too early. */
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -631,21 +634,19 @@ public final class WordCard extends LinearLayout {
                 about.getExtras() != null && about.getExtras().getBoolean(SENSITIVE));
     }
 
-    /** As if the reader had typed it into the field. */
+    /** As if the reader had typed it into the field with nothing chosen: ChatGPT was asked about the tapped word, not about the chosen entry. */
     private void insertCopied(String text) {
-        askedChatGpt = 0;
         WordDict.Entry entryBefore = entry;
         List<WordDict.Sense> chosenBefore = List.copyOf(chosen);
-        boolean wasTyping = typing();
-        if (!wasTyping) openOwnTranslation(false);
-        if (!edit.isChanged(text)) {   // it is the chosen translation already
-            if (!wasTyping) closeField();
-            return;
-        }
+        TranslationSource.Result onlineBefore = shownOnline;
+        entry = null;
+        chosen.clear();
+        if (!typing()) openOwnTranslation(false);
         own.setText(text);
         storeOwnTranslation();
-        copied = new Copied(CardTranslations.find(edit.word(), ownEntries), storedEdit, ownBeforeEdit, correctedBeforeEdit,
-                entryBefore, chosenBefore);
+        WordDict.Entry made = CardTranslations.find(edit.word(), ownEntries);
+        if (!chosenBefore.isEmpty()) correctedSenses.addAll(made.senses);
+        copied = new Copied(made, storedEdit, ownBeforeEdit, correctedBeforeEdit, entryBefore, chosenBefore, onlineBefore);
         leaveField();
     }
 
@@ -654,11 +655,13 @@ public final class WordCard extends LinearLayout {
         if (undone == null) return;
         forgetCopied();
         takeBack(undone.made().headword, undone.before(), undone.corrected(), undone.stored());
-        TranslationSource.Result supplement = shownSupplement;
+        TranslationSource.Result supplement = shownSupplement, online = undone.online();
         startOver();
         pendingSupplement = supplement;
-        show(dictionaryEntries, dictionaryError, true, null);
-        if (!rows.keySet().containsAll(undone.chosen())) return;   // an answer from the network is shown anew
+        if (online == null) show(dictionaryEntries, dictionaryError, true, null);
+        else if (online.doubtful() && !words.isPhrase()) showNotFound(null, online);
+        else showTranslation(online);
+        if (!rows.keySet().containsAll(undone.chosen())) return;
         for (WordDict.Sense sense : List.copyOf(chosen)) toggle(entry, sense);
         for (WordDict.Sense sense : undone.chosen()) toggle(undone.entry(), sense);
     }
@@ -919,6 +922,7 @@ public final class WordCard extends LinearLayout {
         supplementEntry = null;
         supplementSection = null;
         shownSupplement = null;
+        shownOnline = null;
         topOwnCount = 0;
         manuallyChosen = false;
         showsParts = false;
@@ -1089,6 +1093,7 @@ public final class WordCard extends LinearLayout {
     /** {@code doubtful}: translations nobody has checked, null if there are none. They stand above the parts, and none is chosen. */
     private void showNotFound(String error, TranslationSource.Result doubtful) {
         showsParts = !parts.isEmpty() || doubtful != null;
+        shownOnline = doubtful;
         message(error != null ? error : activity.getString(!parts.isEmpty() && doubtful == null ? R.string.kit_in_parts : R.string.kit_not_in_dict));
         unknownPhrase = words.isPhrase();
         TextView hint = null;
@@ -1242,6 +1247,7 @@ public final class WordCard extends LinearLayout {
 
     private void showTranslation(TranslationSource.Result result) {
         showsParts = false;
+        shownOnline = result;
         addEntry(senses, result.entry(), true);
         if (!result.doubtful()) toggle(result.entry(), result.entry().senses.get(0));
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
