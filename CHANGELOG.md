@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.15.1 (2026-12-29)
+
+- Inside the word card only: the senses chosen, the word on its way to AnkiDroid and the late answers are followed by classes of their
+  own, with tests which need no device. The card looks and works as before, and the API is the same.
+
+### What an app has to do
+
+- Nothing.
+
 ## 0.15.0 (2026-12-27)
 
 - `Books.beginning(stream, fileName, characters)` reads a book with only the beginning of its text: a list of many books can tell what
