@@ -206,15 +206,12 @@ public final class WordCard extends LinearLayout {
     private final Button deleteOwn;
 
     private volatile Words words;
-    private TranslationSource.Lookup lookup;
-    private int lookupId, translationId;
     private String sentence = "";
     private String lang = TargetLang.BUILT_IN;
-    private int cardId;
+    private final CardAnswers answers = new CardAnswers(() -> words, () -> lang, this::isOpen);
     private String source = "";
     private final CardChoice choice = new CardChoice();
     private final CardSending sending = new CardSending();
-    private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
     private String dictionaryError;
     /** Of a word the dictionary lacks; empty if there are none. */
@@ -231,7 +228,6 @@ public final class WordCard extends LinearLayout {
     private boolean correctedBeforeEdit;
     private boolean editsRows;
     private int scrollBeforeEdit;
-    private TranslationSource.Result pendingSupplement;
     private TranslationSource.Result shownSupplement;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
     private WordDict.Entry supplementEntry;
@@ -412,7 +408,7 @@ public final class WordCard extends LinearLayout {
     private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
 
     private void updatePencil() {
-        boolean visible = !typing() && !dictionaryPending && lookup == null && choice.canEditRows(!rows.isEmpty());
+        boolean visible = !typing() && answers.canEdit() && choice.canEditRows(!rows.isEmpty());
         pencil.setVisibility(visible ? VISIBLE : GONE);
     }
 
@@ -478,7 +474,7 @@ public final class WordCard extends LinearLayout {
         add.setVisibility(visible ? VISIBLE : GONE);   // the other button takes its room
         Ui.style(close, visible && config.saveIsMain() ? Ui.SECOND : Ui.MAIN, colors);   // alone, it is the main one
         close.setPadding(0, 0, 0, 0);
-        add.setEnabled(!dictionaryPending && sending.enabled(!choice.isEmpty(), hasEditedText(), ownText()));
+        add.setEnabled(!answers.waitingForDictionary() && sending.enabled(!choice.isEmpty(), hasEditedText(), ownText()));
     }
 
     private void copyOwnTranslation() {
@@ -570,7 +566,7 @@ public final class WordCard extends LinearLayout {
             int y = scrollBeforeEdit;
             afterLayout(() -> scroll.scrollTo(0, y));
         } else {
-            pendingSupplement = shownSupplement;
+            answers.restoreSupplement(shownSupplement);
             resetEntries();
             sending.translationReplaced();
             show(dictionaryEntries, dictionaryError, false, written);
@@ -584,11 +580,11 @@ public final class WordCard extends LinearLayout {
     }
 
     private void afterLayout(Runnable action) {
-        int mine = cardId;
+        CardAnswers.Ticket ticket = answers.card();
         scroll.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
                 scroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                if (isOpen() && words != null && cardId == mine && !typing()) action.run();
+                if (isOpen() && words != null && answers.current(ticket) && !typing()) action.run();
                 return true;
             }
         });
@@ -667,20 +663,20 @@ public final class WordCard extends LinearLayout {
     public void onDestroy() {
         dismissDelete();
         dropOwnTranslation();
-        cancelLookup();
+        answers.cancelLookup();
         words = null;
-        closeTranslation();
+        answers.closeTranslation(this::closeSource);
         if (translationSource != null) translationSource.destroy();
     }
 
     public void close() {
         if (!isOpen()) return;
         dismissDelete();
-        cancelLookup();
-        closeTranslation();
+        answers.cancelLookup();
+        answers.closeTranslation(this::closeSource);
         dropOwnTranslation();
         words = null;
-        pendingSupplement = null;
+        answers.forgetSupplement();
         setVisibility(GONE);
         buttons.setVisibility(GONE);
         onClosed.run();
@@ -688,21 +684,20 @@ public final class WordCard extends LinearLayout {
 
     public void open(Words w, String source) {
         dismissDelete();
-        cancelLookup();
-        closeTranslation();
+        answers.cancelLookup();
+        answers.closeTranslation(this::closeSource);
         dropOwnTranslation();
-        int mine = ++cardId;
+        CardAnswers.Ticket ticket = answers.newCard(w);
         words = w;
         lang = Dicts.current(activity);
         this.source = source;
         resetEntries();
-        dictionaryPending = true;
+        answers.awaitDictionary();
         dictionaryEntries = Collections.emptyList();
         dictionaryError = null;
         parts = Collections.emptyList();
         ownEntries.clear();
         correctedSenses.clear();
-        pendingSupplement = null;
         updatePencil();
         sending.newCard();
         int[] s = w.sentence();
@@ -737,12 +732,8 @@ public final class WordCard extends LinearLayout {
             String failed = error, answered = foundLang;
             List<WordParts.Part> splitFound = split;
             main.post(() -> {
-                if (words != w || cardId != mine) return;
-                if (answered != null && !answered.equals(lang)) {
-                    closeTranslation();
-                    pendingSupplement = null;
-                    lang = answered;
-                }
+                if (!answers.current(ticket)) return;
+                if (answers.changeLanguage(answered, this::closeSource)) lang = answered;
                 ownEntries.addAll(ownFound);
                 parts = splitFound;
                 show(found, failed, true, null);
@@ -806,11 +797,9 @@ public final class WordCard extends LinearLayout {
     }
 
     private void show(List<WordDict.Entry> found, String error, boolean askMissing, WordDict.Entry preferred) {
-        dictionaryPending = false;
         dictionaryEntries = found;
         dictionaryError = error;
-        TranslationSource.Result supplement = pendingSupplement;
-        pendingSupplement = null;
+        TranslationSource.Result supplement = answers.dictionaryShown();
         if (!ownEntries.isEmpty() || !found.isEmpty()) {
             List<WordDict.Entry> ordered = CardTranslations.ordered(words.word(), found, ownEntries);
             addOwnEntries(ordered, 0);
@@ -855,14 +844,14 @@ public final class WordCard extends LinearLayout {
 
     private void confirmDelete() {
         if (!typing() || deleteDialog != null) return;
-        int mine = cardId;
+        CardAnswers.Ticket ticket = answers.card();
         TranslationEdit confirmed = edit;
         deleteDialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.kit_own_delete_title)
                 .setMessage(R.string.kit_own_anki_unchanged)
                 .setNegativeButton(R.string.kit_dict_cancel, null)
                 .setPositiveButton(R.string.kit_own_delete, (dialog, which) -> {
-                    if (cardId == mine && edit == confirmed && deleteDialog == dialog) deleteOwnTranslation();
+                    if (answers.current(ticket) && edit == confirmed && deleteDialog == dialog) deleteOwnTranslation();
                 })
                 .create();
         deleteDialog.setOnDismissListener(dialog -> { if (deleteDialog == dialog) deleteDialog = null; });
@@ -881,13 +870,12 @@ public final class WordCard extends LinearLayout {
         String word = edit.word(), target = lang;
         WordDict.Entry previous = CardTranslations.find(word, ownEntries);
         closeField();
-        int mine = ++cardId;
+        CardAnswers.Ticket ticket = answers.newCard(w);
         Context app = activity.getApplicationContext();
-        cancelLookup();
-        closeTranslation();
-        dictionaryPending = true;
+        answers.cancelLookup();
+        answers.closeTranslation(this::closeSource);
+        answers.awaitDictionary();
         resetEntries();
-        pendingSupplement = null;
         sending.newCard();
         updateSave();
         updatePencil();
@@ -904,7 +892,7 @@ public final class WordCard extends LinearLayout {
             }
             boolean success = removed;
             main.post(() -> {
-                if (words != w || cardId != mine) return;
+                if (!answers.current(ticket)) return;
                 if (success) forgetOwn(previous);
                 show(dictionaryEntries, dictionaryError, true, null);
             });
@@ -1001,63 +989,42 @@ public final class WordCard extends LinearLayout {
     }
 
     private void lookupMissing(Words w) {
-        int mine = ++lookupId;
-        String target = lang;
+        CardAnswers.Ticket ticket = answers.askLookup(w);
         TranslationSource.Request request = request(w.word(), w.isPhrase() ? TranslationSource.Kind.PHRASE : TranslationSource.Kind.WORD);
         TranslationSource.Lookup started = translationSource.lookup(request, result -> {
-            if (mine != lookupId || words != w || !target.equals(lang) || sending.hasSaved()) return;
-            lookupId++;
-            lookup = null;
-            if (hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
-            else if (hasEntry(result)) showTranslation(result);
+            if (!answers.lookupAnswered(ticket, sending.hasSaved())) return;
+            if (CardAnswers.hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
+            else if (CardAnswers.hasEntry(result)) showTranslation(result);
             else showNotFound(null, null);
         });
-        if (mine != lookupId) return;   // a cached answer may already have arrived
+        if (!answers.lookupStarted(ticket, started)) return;
         if (started == null) {
-            lookupId++;
             showNotFound(null, null);
             return;
         }
-        lookup = started;
         if (started.loadingMessage() != null) message(started.loadingMessage());
         updateSave();
     }
 
-    private void cancelLookup() {
-        lookupId++;
-        TranslationSource.Lookup previous = lookup;
-        lookup = null;
-        if (previous != null) previous.cancel().run();
-    }
-
-    private static boolean hasEntry(TranslationSource.Result result) {
-        return result != null && result.entry() != null && !result.entry().senses.isEmpty();
-    }
-
-    /** The reader explicitly requested this translation, so the word can be saved again with it. */
-    private void acceptSupplement(TranslationSource.Result result) {
-        if (!hasEntry(result)) return;
-        cancelLookup();
-        // The dictionary may still be loading when the source answers; its entries keep the first choice.
-        if (dictionaryPending) pendingSupplement = result;
-        else if (!ownEntries.isEmpty() || !dictionaryEntries.isEmpty()) {
-            if (!typing()) addSupplement(result);
+    private void acceptSupplement(CardAnswers.Ticket ticket, TranslationSource.Result result) {
+        switch (answers.placeSupplement(ticket, result, () -> !ownEntries.isEmpty() || !dictionaryEntries.isEmpty(),
+                this::typing, this::ownText)) {
+            case ABOVE -> addSupplement(result);
+            case REPLACE -> showSupplement(result);
+            case KEEP, DROP -> {}
         }
-        else if (WordActions.canReplaceField(ownText())) showSupplement(result);
     }
 
     private void acceptSentence(Words w, String translation) {
-        if (words != w) return;
-        WordDict.Sense hint = choice.chooseHint(w, lang, dictionaryPending || sending.hasSaved() || !ownEntries.isEmpty() || typing(),
-                dictionaryEntries, translation);
+        boolean blocked = answers.waitingForDictionary() || sending.hasSaved() || !ownEntries.isEmpty() || typing();
+        WordDict.Sense hint = choice.chooseHint(w, lang, blocked, dictionaryEntries, translation);
         if (hint == null) return;
         paintChoice();
         View row = rows.get(hint);
-        int mine = translationId;
-        String target = lang;
+        CardAnswers.Ticket ticket = answers.askTranslation(w);
         // The dictionary rows may have arrived just before the translation and still need layout.
         afterLayout(() -> {
-            if (currentTranslation(w, mine, target) && !sending.hasSaved() && choice.keepsHint(hint)) reveal(row);
+            if (answers.current(ticket) && !sending.hasSaved() && choice.keepsHint(hint)) reveal(row);
         });
     }
 
@@ -1149,7 +1116,7 @@ public final class WordCard extends LinearLayout {
     private void add() {
         if (words == null) return;
         if (!AnkiDroid.hasPermission(activity)) {
-            if (sending.awaitPermission(cardId)) activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
+            if (sending.awaitPermission(answers.cardId())) activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onRequestPermissionsResult()
         }
         save();
@@ -1160,20 +1127,20 @@ public final class WordCard extends LinearLayout {
      * the word is sent; after a refusal the card tells why it is not in Anki.
      */
     public void onRequestPermissionsResult(int requestCode) {
-        if (requestCode == REQ_ANKI && sending.permissionAnswered(cardId) && isOpen()) save();
+        if (requestCode == REQ_ANKI && sending.permissionAnswered(answers.cardId()) && isOpen()) save();
     }
 
     private void save() {
         Words w = words;
-        if (w == null || dictionaryPending || !add.isEnabled()) return;
+        if (w == null || answers.waitingForDictionary() || !add.isEnabled()) return;
         leaveField();
         if (choice.isEmpty()) return;
-        int mine = cardId;
+        int mine = answers.cardId();
         Card card = choice.card(w.word(), sentence, source, lang);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),
                 TargetLang.defaultDeck(config.defaultDeck(), card.lang));
-        cancelLookup();
+        answers.cancelLookup();
         CardSending.Ticket ticket = sending.sent(w, mine, card.word);
         updateSave();
         message(activity.getString(R.string.kit_adding));
@@ -1185,7 +1152,7 @@ public final class WordCard extends LinearLayout {
             AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
             String text = told(app, result, deck, model, corrected, asks);
             main.post(() -> {
-                CardSending.Answer answer = sending.answered(ticket, words, cardId, result);
+                CardSending.Answer answer = sending.answered(ticket, words, answers.cardId(), result);
                 if (answer.refreshButton()) checkAnki();
                 switch (answer.notice()) {
                     case CARD -> message(text);
@@ -1330,24 +1297,15 @@ public final class WordCard extends LinearLayout {
     private void requestTranslation(String text, TranslationSource.Kind kind) {
         Words w = words;
         if (w == null) return;
-        int mine = translationId;
-        String target = lang;
+        CardAnswers.Ticket ticket = answers.askTranslation(w);
         Runnable external = () -> {
-            if (currentTranslation(w, mine, target)) translate(text);
+            if (answers.current(ticket)) translate(text);
         };
-        if (translationSource == null || !translationSource.translate(request(text, kind), external, result -> {
-            if (currentTranslation(w, mine, target)) acceptSupplement(result);
-        }, result -> {
-            if (currentTranslation(w, mine, target)) acceptSentence(w, result);
-        })) external.run();
+        if (translationSource == null || !translationSource.translate(request(text, kind), external, result -> acceptSupplement(ticket, result),
+                result -> { if (answers.current(ticket)) acceptSentence(w, result); })) external.run();
     }
 
-    private boolean currentTranslation(Words w, int mine, String target) {
-        return isOpen() && words == w && translationId == mine && target.equals(lang);
-    }
-
-    private void closeTranslation() {
-        translationId++;
+    private void closeSource() {
         if (translationSource != null) translationSource.close();
     }
 
