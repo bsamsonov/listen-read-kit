@@ -10,7 +10,6 @@ import io.github.bsamsonov.listenreadkit.core.EntryOrder;
 import io.github.bsamsonov.listenreadkit.core.OwnTranslations;
 import io.github.bsamsonov.listenreadkit.core.SaveTrouble;
 import io.github.bsamsonov.listenreadkit.core.SenseGroups;
-import io.github.bsamsonov.listenreadkit.core.SenseHint;
 import io.github.bsamsonov.listenreadkit.core.TargetLang;
 import io.github.bsamsonov.listenreadkit.core.Trace;
 import io.github.bsamsonov.listenreadkit.core.TranslationEdit;
@@ -213,11 +212,7 @@ public final class WordCard extends LinearLayout {
     private String lang = TargetLang.BUILT_IN;
     private int cardId;
     private String source = "";
-    /** Chosen senses and the headword they belong to. */
-    private final List<WordDict.Sense> chosen = new ArrayList<>();
-    private WordDict.Entry entry;
-    /** The reader has tapped a sense of this card. */
-    private boolean manuallyChosen;
+    private final CardChoice choice = new CardChoice();
     private final AnkiButton toAnki = new AnkiButton();
     /** The word has been saved; a late translation must not replace the card. */
     private boolean saved;
@@ -228,8 +223,6 @@ public final class WordCard extends LinearLayout {
     private String dictionaryError;
     /** Of a word the dictionary lacks; empty if there are none. */
     private List<WordParts.Part> parts = Collections.emptyList();
-    /** The rows are parts or doubtful translations: a word can be saved without any of them. */
-    private boolean showsParts;
     private final List<WordDict.Entry> ownEntries = new ArrayList<>();
     private final Set<WordDict.Sense> correctedSenses = new HashSet<>();
     private int topOwnCount;
@@ -423,15 +416,14 @@ public final class WordCard extends LinearLayout {
     private String ownText() { return typing() ? WordActions.ownTranslation(own.getText().toString()) : ""; }
 
     private void updatePencil() {
-        boolean visible = !typing() && !dictionaryPending && lookup == null && (!rows.isEmpty() || showsParts);
+        boolean visible = !typing() && !dictionaryPending && lookup == null && choice.canEditRows(!rows.isEmpty());
         pencil.setVisibility(visible ? VISIBLE : GONE);
     }
 
     private void openOwnTranslation(boolean focus) {
         scrollBeforeEdit = scroll.getScrollY();
         editsRows = focus;
-        TranslationEdit opened = new TranslationEdit(words.word(), chosen.isEmpty() ? null : entry,
-                chosen, dictionaryEntries, ownEntries, parts);
+        TranslationEdit opened = choice.edit(words.word(), dictionaryEntries, ownEntries, parts);
         edit = opened;
         storedEdit = new UnsavedTranslations.Edit();
         ownBeforeEdit = CardTranslations.find(opened.word(), ownEntries);
@@ -490,7 +482,7 @@ public final class WordCard extends LinearLayout {
         add.setVisibility(visible ? VISIBLE : GONE);   // the other button takes its room
         Ui.style(close, visible && config.saveIsMain() ? Ui.SECOND : Ui.MAIN, colors);   // alone, it is the main one
         close.setPadding(0, 0, 0, 0);
-        add.setEnabled(!dictionaryPending && toAnki.enabled(!chosen.isEmpty(), hasEditedText(), ownText()));
+        add.setEnabled(!dictionaryPending && toAnki.enabled(!choice.isEmpty(), hasEditedText(), ownText()));
     }
 
     private void copyOwnTranslation() {
@@ -810,14 +802,11 @@ public final class WordCard extends LinearLayout {
     private void resetEntries() {
         senses.removeAllViews();
         rows.clear();
-        chosen.clear();
-        entry = null;
+        choice.reset();
         supplementEntry = null;
         supplementSection = null;
         shownSupplement = null;
         topOwnCount = 0;
-        manuallyChosen = false;
-        showsParts = false;
         scroll.scrollTo(0, 0);
     }
 
@@ -966,7 +955,7 @@ public final class WordCard extends LinearLayout {
                 row.setPadding(dp(12), dp(4), dp(12), dp(4));
                 row.setMinHeight(dp(48));
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setOnClickListener(v -> { Ui.buzz(v); manuallyChosen = true; choose(e, s); });
+                row.setOnClickListener(v -> { Ui.buzz(v); choose(e, s); });
                 rows.put(s, row);
                 list.addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
@@ -975,7 +964,8 @@ public final class WordCard extends LinearLayout {
 
     /** {@code doubtful}: translations nobody has checked, null if there are none. They stand above the parts, and none is chosen. */
     private void showNotFound(String error, TranslationSource.Result doubtful) {
-        showsParts = !parts.isEmpty() || doubtful != null;
+        boolean showsParts = !parts.isEmpty() || doubtful != null;
+        choice.showParts(showsParts);
         message(error != null ? error : activity.getString(!parts.isEmpty() && doubtful == null ? R.string.kit_in_parts : R.string.kit_not_in_dict));
         TextView hint = null;
         if (error == null) {
@@ -1062,25 +1052,19 @@ public final class WordCard extends LinearLayout {
         else if (WordActions.canReplaceField(ownText())) showSupplement(result);
     }
 
-    /** Chooses the sense used in the translation of the sentence, unless the reader has already made the choice. */
     private void acceptSentence(Words w, String translation) {
-        if (words != w || !TargetLang.isBuiltIn(lang) || w.isPhrase() || dictionaryPending || manuallyChosen || saved
-                || !ownEntries.isEmpty() || typing()) return;
-        WordDict.Sense hint = SenseHint.find(dictionaryEntries, translation);
+        if (words != w) return;
+        WordDict.Sense hint = choice.chooseHint(w, lang, dictionaryPending || saved || !ownEntries.isEmpty() || typing(),
+                dictionaryEntries, translation);
         if (hint == null) return;
-        for (WordDict.Entry e : dictionaryEntries) {
-            if (!e.senses.contains(hint)) continue;
-            chosen.clear();
-            toggle(e, hint);
-            View row = rows.get(hint);
-            int mine = translationId;
-            String target = lang;
-            // The dictionary rows may have arrived just before the translation and still need layout.
-            afterLayout(() -> {
-                if (currentTranslation(w, mine, target) && !manuallyChosen && !saved && chosen.contains(hint)) reveal(row);
-            });
-            return;
-        }
+        paintChoice();
+        View row = rows.get(hint);
+        int mine = translationId;
+        String target = lang;
+        // The dictionary rows may have arrived just before the translation and still need layout.
+        afterLayout(() -> {
+            if (currentTranslation(w, mine, target) && !saved && choice.keepsHint(hint)) reveal(row);
+        });
     }
 
     /** Above the senses of the dictionary, one of which stays chosen: the reader asked for this translation and looks for it. */
@@ -1089,10 +1073,8 @@ public final class WordCard extends LinearLayout {
         boolean chosenBefore = false;
         if (supplementEntry != null) {
             senses.removeView(supplementSection);
-            for (WordDict.Sense s : supplementEntry.senses) {
-                rows.remove(s);
-                chosenBefore |= chosen.remove(s);
-            }
+            for (WordDict.Sense s : supplementEntry.senses) rows.remove(s);
+            chosenBefore = choice.forget(supplementEntry);
         }
         // Time at the start of a sentence is the "time" of the dictionary: their senses can be chosen together.
         for (WordDict.Entry e : dictionaryEntries) {
@@ -1126,7 +1108,7 @@ public final class WordCard extends LinearLayout {
     }
 
     private void showTranslation(TranslationSource.Result result) {
-        showsParts = false;
+        choice.showParts(false);
         addEntry(senses, result.entry(), true);
         if (!result.doubtful()) toggle(result.entry(), result.entry().senses.get(0));
         if (result.attribution() != null) senses.addView(attribution(result.attribution()));
@@ -1146,7 +1128,8 @@ public final class WordCard extends LinearLayout {
     /** A tap on a sense. */
     private void choose(WordDict.Entry e, WordDict.Sense s) {
         dropStatus();
-        toggle(e, s);
+        choice.tap(e, s);
+        paintChoice();
     }
 
     /** Before another choice: "Adding" and "Added" were said of the earlier one. */
@@ -1154,15 +1137,15 @@ public final class WordCard extends LinearLayout {
         if (toAnki.isSent()) message("");
     }
 
-    /** Senses of one headword can be combined; one of another headword starts over. */
     private void toggle(WordDict.Entry e, WordDict.Sense s) {
-        if (entry == null || !entry.headword.equals(e.headword)) chosen.clear();
-        entry = e;
-        if (!chosen.remove(s)) chosen.add(s);
+        choice.toggle(e, s);
+        paintChoice();
+    }
+
+    private void paintChoice() {
         for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
-            r.getValue().setBackground(chosen.contains(r.getKey()) ? Ui.filled(activity, colors.selected, 10) : null);
+            r.getValue().setBackground(choice.includes(r.getKey()) ? Ui.filled(activity, colors.selected, 10) : null);
         }
-        if (showsParts && chosen.isEmpty()) entry = null;   // the next choice starts from the word itself
         toAnki.changed();
         updateSave();
     }
@@ -1199,12 +1182,9 @@ public final class WordCard extends LinearLayout {
         Words w = words;
         if (w == null || dictionaryPending || !add.isEnabled()) return;
         leaveField();
-        if (chosen.isEmpty()) return;
+        if (choice.isEmpty()) return;
         int mine = cardId;
-        List<String> translations = new ArrayList<>();
-        for (WordDict.Sense s : chosen) translations.add(s.translations);
-        Card card = new Card(entry == null ? WordActions.line(w.word()) : entry.headword, "", String.join("; ", translations),
-                sentence, source, lang);
+        Card card = choice.card(w.word(), sentence, source, lang);
         Context app = activity.getApplicationContext();
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),
                 TargetLang.defaultDeck(config.defaultDeck(), card.lang));
@@ -1217,7 +1197,7 @@ public final class WordCard extends LinearLayout {
         message(activity.getString(R.string.kit_adding));
         // After two refusals Android does not ask again: only its settings help.
         boolean asks = activity.shouldShowRequestPermissionRationale(AnkiDroid.PERMISSION);
-        boolean corrected = chosen.size() == 1 && correctedSenses.contains(chosen.get(0));
+        boolean corrected = choice.isCorrection(correctedSenses);
         SAVER.execute(() -> {
             String model = config.modelName(card.lang);
             AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
