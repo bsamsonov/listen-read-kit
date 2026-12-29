@@ -213,11 +213,7 @@ public final class WordCard extends LinearLayout {
     private int cardId;
     private String source = "";
     private final CardChoice choice = new CardChoice();
-    private final AnkiButton toAnki = new AnkiButton();
-    /** The word has been saved; a late translation must not replace the card. */
-    private boolean saved;
-    private int saving;
-    private String savingWord;
+    private final CardSending sending = new CardSending();
     private boolean dictionaryPending;
     private List<WordDict.Entry> dictionaryEntries = Collections.emptyList();
     private String dictionaryError;
@@ -478,11 +474,11 @@ public final class WordCard extends LinearLayout {
     }
 
     private void updateSave() {
-        boolean visible = toAnki.visible();
+        boolean visible = sending.visible();
         add.setVisibility(visible ? VISIBLE : GONE);   // the other button takes its room
         Ui.style(close, visible && config.saveIsMain() ? Ui.SECOND : Ui.MAIN, colors);   // alone, it is the main one
         close.setPadding(0, 0, 0, 0);
-        add.setEnabled(!dictionaryPending && toAnki.enabled(!choice.isEmpty(), hasEditedText(), ownText()));
+        add.setEnabled(!dictionaryPending && sending.enabled(!choice.isEmpty(), hasEditedText(), ownText()));
     }
 
     private void copyOwnTranslation() {
@@ -576,7 +572,7 @@ public final class WordCard extends LinearLayout {
         } else {
             pendingSupplement = shownSupplement;
             resetEntries();
-            saved = false;
+            sending.translationReplaced();
             show(dictionaryEntries, dictionaryError, false, written);
             View row = rows.get(written.senses.get(0));
             afterLayout(() -> reveal(row));
@@ -651,7 +647,7 @@ public final class WordCard extends LinearLayout {
 
     /** AnkiDroid may be installed or removed while the app runs. */
     private void checkAnki() {
-        toAnki.available(AnkiDroid.isAvailable(activity));
+        sending.available(AnkiDroid.isAvailable(activity));
         updateSave();
     }
 
@@ -708,8 +704,7 @@ public final class WordCard extends LinearLayout {
         correctedSenses.clear();
         pendingSupplement = null;
         updatePencil();
-        toAnki.changed();
-        saved = false;
+        sending.newCard();
         int[] s = w.sentence();
         sentence = w.text.substring(s[0], s[1]);
         translateWord.setText(w.isPhrase() ? R.string.kit_translate_phrase : R.string.kit_translate_word);
@@ -893,8 +888,7 @@ public final class WordCard extends LinearLayout {
         dictionaryPending = true;
         resetEntries();
         pendingSupplement = null;
-        toAnki.changed();
-        saved = false;
+        sending.newCard();
         updateSave();
         updatePencil();
         WORKER.execute(() -> {
@@ -1011,7 +1005,7 @@ public final class WordCard extends LinearLayout {
         String target = lang;
         TranslationSource.Request request = request(w.word(), w.isPhrase() ? TranslationSource.Kind.PHRASE : TranslationSource.Kind.WORD);
         TranslationSource.Lookup started = translationSource.lookup(request, result -> {
-            if (mine != lookupId || words != w || !target.equals(lang) || saved) return;
+            if (mine != lookupId || words != w || !target.equals(lang) || sending.hasSaved()) return;
             lookupId++;
             lookup = null;
             if (hasEntry(result) && result.doubtful() && !w.isPhrase()) showNotFound(null, result);
@@ -1054,7 +1048,7 @@ public final class WordCard extends LinearLayout {
 
     private void acceptSentence(Words w, String translation) {
         if (words != w) return;
-        WordDict.Sense hint = choice.chooseHint(w, lang, dictionaryPending || saved || !ownEntries.isEmpty() || typing(),
+        WordDict.Sense hint = choice.chooseHint(w, lang, dictionaryPending || sending.hasSaved() || !ownEntries.isEmpty() || typing(),
                 dictionaryEntries, translation);
         if (hint == null) return;
         paintChoice();
@@ -1063,7 +1057,7 @@ public final class WordCard extends LinearLayout {
         String target = lang;
         // The dictionary rows may have arrived just before the translation and still need layout.
         afterLayout(() -> {
-            if (currentTranslation(w, mine, target) && !saved && choice.keepsHint(hint)) reveal(row);
+            if (currentTranslation(w, mine, target) && !sending.hasSaved() && choice.keepsHint(hint)) reveal(row);
         });
     }
 
@@ -1093,7 +1087,7 @@ public final class WordCard extends LinearLayout {
         if (chosenBefore && !supplement.doubtful()) {
             toggle(result, result.senses.get(0));
         } else if (chosenBefore) {   // the choice is gone with the old answer
-            toAnki.changed();
+            sending.choiceChanged();
             updateSave();
         }
         scroll.scrollTo(0, 0);
@@ -1102,7 +1096,7 @@ public final class WordCard extends LinearLayout {
     private void showSupplement(TranslationSource.Result result) {
         if (typing()) closeField();
         resetEntries();
-        saved = false;
+        sending.translationReplaced();
         fillTranslate(false);
         showTranslation(result);
     }
@@ -1134,7 +1128,7 @@ public final class WordCard extends LinearLayout {
 
     /** Before another choice: "Adding" and "Added" were said of the earlier one. */
     private void dropStatus() {
-        if (toAnki.isSent()) message("");
+        if (sending.isSent()) message("");
     }
 
     private void toggle(WordDict.Entry e, WordDict.Sense s) {
@@ -1146,7 +1140,7 @@ public final class WordCard extends LinearLayout {
         for (Map.Entry<WordDict.Sense, View> r : rows.entrySet()) {
             r.getValue().setBackground(choice.includes(r.getKey()) ? Ui.filled(activity, colors.selected, 10) : null);
         }
-        toAnki.changed();
+        sending.choiceChanged();
         updateSave();
     }
 
@@ -1155,27 +1149,18 @@ public final class WordCard extends LinearLayout {
     private void add() {
         if (words == null) return;
         if (!AnkiDroid.hasPermission(activity)) {
-            boolean asked = waiting != 0;
-            waiting = cardId;
-            // Android answers a second request at once, as refused, while the first is still on the screen.
-            if (!asked) activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
+            if (sending.awaitPermission(cardId)) activity.requestPermissions(new String[]{AnkiDroid.PERMISSION}, REQ_ANKI);
             return;   // goes on in onRequestPermissionsResult()
         }
         save();
     }
-
-    /** The card whose word waits for the answer; 0 if none does. */
-    private int waiting;
 
     /**
      * For the host's {@code onRequestPermissionsResult}, with any request code: after the question about AnkiDroid
      * the word is sent; after a refusal the card tells why it is not in Anki.
      */
     public void onRequestPermissionsResult(int requestCode) {
-        if (requestCode != REQ_ANKI || waiting == 0) return;   // the host may use the same code for its own request
-        boolean same = waiting == cardId;
-        waiting = 0;
-        if (same && isOpen()) save();
+        if (requestCode == REQ_ANKI && sending.permissionAnswered(cardId) && isOpen()) save();
     }
 
     private void save() {
@@ -1189,10 +1174,7 @@ public final class WordCard extends LinearLayout {
         String deck = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TargetLang.deckKey(card.lang),
                 TargetLang.defaultDeck(config.defaultDeck(), card.lang));
         cancelLookup();
-        saved = true;
-        int turn = ++saving;
-        savingWord = card.word;
-        toAnki.sent();
+        CardSending.Ticket ticket = sending.sent(w, mine, card.word);
         updateSave();
         message(activity.getString(R.string.kit_adding));
         // After two refusals Android does not ask again: only its settings help.
@@ -1203,18 +1185,13 @@ public final class WordCard extends LinearLayout {
             AnkiResult result = new AnkiDroid(app, deck, model, config.tags(), card.lang).add(card);
             String text = told(app, result, deck, model, corrected, asks);
             main.post(() -> {
-                // The next word is on the card now. The refused one is kept nowhere, so the reader is told all the same.
-                if (words != w || cardId != mine || saving != turn) {
-                    boolean sentAgain = words == w && cardId == mine && card.word.equals(savingWord);   // that answer is told
-                    if (AnkiButton.refused(result) && !sentAgain) {
-                        Toast.makeText(app, AnkiButton.refusal(card.word, text), Toast.LENGTH_LONG).show();
-                    }
-                    return;
+                CardSending.Answer answer = sending.answered(ticket, words, cardId, result);
+                if (answer.refreshButton()) checkAnki();
+                switch (answer.notice()) {
+                    case CARD -> message(text);
+                    case TOAST -> Toast.makeText(app, AnkiButton.refusal(ticket.word(), text), Toast.LENGTH_LONG).show();
+                    case NONE -> {}
                 }
-                boolean changed = !saved || !toAnki.isSent();
-                toAnki.answered(result);
-                checkAnki();
-                if (WordActions.tells(result, changed)) message(text);
             });
         });
     }
@@ -1224,7 +1201,8 @@ public final class WordCard extends LinearLayout {
             case ADDED -> c.getString(R.string.kit_added, deck);
             case DUPLICATE -> c.getString(corrected ? R.string.kit_own_duplicate : R.string.kit_duplicate);
             case NO_ANKIDROID -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_no_ankidroid));
-            case NO_PERMISSION -> c.getString(R.string.kit_not_added, c.getString(asks ? R.string.kit_no_permission : R.string.kit_no_permission_asked));
+            case NO_PERMISSION -> c.getString(R.string.kit_not_added,
+                    c.getString(asks ? R.string.kit_no_permission : R.string.kit_no_permission_asked));
             case NOTE_TYPE_CHANGED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_note_type_changed, model));
             case FAILED -> c.getString(R.string.kit_not_added, c.getString(R.string.kit_anki_failed));
         };
