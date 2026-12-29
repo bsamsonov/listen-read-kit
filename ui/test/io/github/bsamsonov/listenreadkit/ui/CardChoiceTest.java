@@ -1,6 +1,7 @@
 package io.github.bsamsonov.listenreadkit.ui;
 
 import io.github.bsamsonov.listenreadkit.core.Card;
+import io.github.bsamsonov.listenreadkit.core.TranslationEdit;
 import io.github.bsamsonov.listenreadkit.core.WordDict;
 import io.github.bsamsonov.listenreadkit.core.Words;
 
@@ -22,6 +23,7 @@ final class CardChoiceTest {
         formerAnswerLeavesTheOtherSenses();
         sentenceYieldsToTheReaderAndLeavesPhrasesAlone();
         unchosenPartsKeepTheTappedWord();
+        fieldStartsFromTheChosenSensesOrFromTheTappedWord();
         System.out.println("CardChoiceTest: OK");
     }
 
@@ -82,5 +84,18 @@ final class CardChoiceTest {
         eq("blue cobalt", choice.card("blue\ncobalt", "", "", "ru").word);
         choice.reset();
         eq(false, choice.canEditRows(false));
+    }
+
+    private static void fieldStartsFromTheChosenSensesOrFromTheTappedWord() {
+        CardChoice choice = new CardChoice();
+        List<WordDict.Entry> dictionary = List.of(COBALT, new WordDict.Entry("cobalt blue", List.of(ONLINE)));
+        choice.tap(COBALT, FIRST);
+        TranslationEdit edit = choice.edit("cobalts", dictionary, List.of(), List.of());
+        eq("cobalt", edit.word());
+        eq("кобальт", edit.initial());
+        choice.tap(COBALT, FIRST);
+        edit = choice.edit("cobalts", dictionary, List.of(), List.of());
+        eq("cobalts", edit.word());
+        eq("", edit.initial());
     }
 }

@@ -13,6 +13,7 @@ final class CardSendingTest {
 
     public static void main(String[] args) {
         changeOfChoiceKeepsSavedButMakesTheSuccessSilent();
+        refusedWordCanBeSentAgainAndASavedOneCannot();
         replacingTheTranslationMakesTheSuccessSilent();
         onlyTheLastAnswerForTheSameHeadwordIsTold();
         lateRefusalOfAnotherCardIsToldAwayFromIt();
@@ -30,6 +31,19 @@ final class CardSendingTest {
         eq(true, sending.enabled(true, false, ""));
         eq(new CardSending.Answer(NONE, true), sending.answered(ticket, TAPPED, 1, AnkiResult.ADDED));
         eq(new CardSending.Answer(CARD, true), sending.answered(ticket, TAPPED, 1, AnkiResult.FAILED));
+    }
+
+    private static void refusedWordCanBeSentAgainAndASavedOneCannot() {
+        CardSending sending = new CardSending();
+        sending.available(true);
+        CardSending.Ticket ticket = sending.sent(TAPPED, 1, "eye");
+        eq(new CardSending.Answer(CARD, true), sending.answered(ticket, TAPPED, 1, AnkiResult.FAILED));
+        eq(false, sending.isSent());
+        eq(true, sending.enabled(true, false, ""));
+        ticket = sending.sent(TAPPED, 1, "eye");
+        eq(new CardSending.Answer(CARD, true), sending.answered(ticket, TAPPED, 1, AnkiResult.ADDED));
+        eq(true, sending.isSent());
+        eq(false, sending.enabled(true, false, ""));
     }
 
     private static void replacingTheTranslationMakesTheSuccessSilent() {
@@ -72,5 +86,7 @@ final class CardSendingTest {
         eq(true, sending.awaitPermission(2));
         eq(false, sending.permissionAnswered(3));
         eq(true, sending.awaitPermission(3));
+        eq(false, sending.awaitPermission(4));   // the question is still on the screen, another card waits for it
+        eq(true, sending.permissionAnswered(4));
     }
 }
