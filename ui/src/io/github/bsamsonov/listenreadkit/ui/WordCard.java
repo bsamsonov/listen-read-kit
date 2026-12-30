@@ -1373,7 +1373,8 @@ public final class WordCard extends LinearLayout {
         }
         if (onAiQuestion == null) return;
         CardAnswers.Ticket ticket = answers.askTranslation(words);
-        onAiQuestion.accept(new AiQuestion(words.word(), sentence, translation -> acceptAnswer(ticket, translation)));
+        onAiQuestion.accept(new AiQuestion(words.word(), sentence,
+                () -> answers.current(ticket), translation -> acceptAnswer(ticket, translation)));
     }
 
     // ---------------------------------------------------------------- dictionary

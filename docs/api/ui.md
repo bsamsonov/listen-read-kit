@@ -104,7 +104,8 @@ void follow(WordCard card) { card.setOnAiQuestion(question -> asked = question);
 boolean give(String translation) { return asked != null && asked.answer(translation); }
 ```
 
-`AiQuestion` has `word()`, `sentence()` and `answer(String translation)`. The translation becomes the reader's own translation:
+`AiQuestion` has `word()`, `sentence()`, `isOpen()` and `answer(String translation)`. After `isOpen()` has become `false` no answer is
+taken any more, so an app has no reason to look for one. The translation becomes the reader's own translation:
 written to `own_translations.tsv`, first on the card and chosen, as if it had been typed. If the word has an own translation already,
 nothing is replaced unasked: the field opens with the new text, and the reader taps Done or Cancel. Leaving the card, the app or the
 field in another way keeps the earlier translation, unless the reader has changed the text.

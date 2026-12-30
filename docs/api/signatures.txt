@@ -164,6 +164,7 @@ public static final class io.github.bsamsonov.listenreadkit.text.TocTree.Node
 
 public final class io.github.bsamsonov.listenreadkit.ui.AiQuestion
     public boolean answer(String)
+    public boolean isOpen()
     public String sentence()
     public String word()
 
