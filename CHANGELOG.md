@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.16.0 (unreleased)
+## 0.16.0 (2026-12-30)
 
 - `WordCard.setOnAiQuestion` tells the app that the reader has taken a word to ChatGPT, and `AiQuestion.answer` puts a translation on
   the card as the reader's own, while the card still shows that word. An own translation made earlier is not replaced without a question.
