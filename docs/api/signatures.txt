@@ -330,6 +330,7 @@ resources
     drawable kit_ic_refresh
     drawable kit_ic_sort
     string kit_added
+    string kit_added_from_chatgpt
     string kit_adding
     string kit_anki_failed
     string kit_ask_chatgpt
@@ -380,6 +381,7 @@ resources
     string kit_not_in_dict
     string kit_not_saved
     string kit_note_type_changed
+    string kit_offered_by_chatgpt
     string kit_own_anki_unchanged
     string kit_own_delete
     string kit_own_delete_title
@@ -414,3 +416,4 @@ resources
     string kit_translate_sentence
     string kit_translate_word
     string kit_translation_hint
+    string kit_undo

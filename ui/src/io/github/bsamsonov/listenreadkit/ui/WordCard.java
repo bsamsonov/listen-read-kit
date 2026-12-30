@@ -205,6 +205,7 @@ public final class WordCard extends LinearLayout {
     private final ImageButton clearOwn;
     private final LinearLayout ownActions;
     private final Button deleteOwn;
+    private final AnswerMark answerMark;
 
     private volatile Words words;
     private String sentence = "";
@@ -297,6 +298,9 @@ public final class WordCard extends LinearLayout {
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(VERTICAL);
         content.addView(senses);
+        TextView former = text(15);
+        content.addView(former);
+        answerMark = new AnswerMark(colors, former);
         content.addView(ownActions);
         scroll = new ScrollView(activity);
         scroll.setScrollbarFadingEnabled(false);   // there is more below
@@ -613,6 +617,7 @@ public final class WordCard extends LinearLayout {
         hideKeyboard();
         edit = null;
         ownRow.setVisibility(GONE);
+        answerMark.fieldClosed();
         own.setText("");
         ownActions.setVisibility(GONE);
         senses.setVisibility(VISIBLE);
@@ -839,7 +844,9 @@ public final class WordCard extends LinearLayout {
             if (CardTranslations.place(own, words.word(), dictionaryEntries) != place) continue;
             LinearLayout section = new LinearLayout(activity);
             section.setOrientation(VERTICAL);
-            section.addView(attribution(activity.getText(R.string.kit_own_translation)));
+            section.addView(answerMark.isAdded(own)
+                    ? answerMark.heading(text(15), ownButton(R.string.kit_undo, () -> deleteOwnTranslation(own.headword)))
+                    : attribution(activity.getText(R.string.kit_own_translation)));
             addEntry(section, own, true);
             senses.addView(section);
         }
@@ -863,7 +870,7 @@ public final class WordCard extends LinearLayout {
                 .setMessage(R.string.kit_own_anki_unchanged)
                 .setNegativeButton(R.string.kit_dict_cancel, null)
                 .setPositiveButton(R.string.kit_own_delete, (dialog, which) -> {
-                    if (answers.current(ticket) && edit == confirmed && deleteDialog == dialog) deleteOwnTranslation();
+                    if (answers.current(ticket) && edit == confirmed && deleteDialog == dialog) deleteOwnTranslation(edit.word());
                 })
                 .create();
         deleteDialog.setOnDismissListener(dialog -> { if (deleteDialog == dialog) deleteDialog = null; });
@@ -877,9 +884,9 @@ public final class WordCard extends LinearLayout {
         }
     }
 
-    private void deleteOwnTranslation() {
+    private void deleteOwnTranslation(String word) {
         Words w = words;
-        String word = edit.word(), target = lang;
+        String target = lang;
         WordDict.Entry previous = CardTranslations.find(word, ownEntries);
         closeField();
         CardAnswers.Ticket ticket = answers.newCard(w);
@@ -1154,6 +1161,7 @@ public final class WordCard extends LinearLayout {
                 TargetLang.defaultDeck(config.defaultDeck(), card.lang));
         answers.cancelLookup();
         CardSending.Ticket ticket = sending.sent(w, mine, card.word);
+        answerMark.sent();
         updateSave();
         message(activity.getString(R.string.kit_adding));
         // After two refusals Android does not ask again: only its settings help.
@@ -1360,7 +1368,13 @@ public final class WordCard extends LinearLayout {
         own.setText(text);
         own.setSelection(own.length());
         offered = former != null;
-        if (!offered) leaveField();
+        if (offered) {
+            answerMark.offeredInPlaceOf(former);
+            return true;
+        }
+        storeOwnTranslation();
+        answerMark.added(CardTranslations.find(asked.word(), ownEntries));
+        leaveField();
         return true;
     }
 

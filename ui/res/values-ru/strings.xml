@@ -8,6 +8,9 @@
     <string name="kit_select_phrase_hint">Удерживайте слово и ведите пальцем, чтобы выделить фразу</string>
     <string name="kit_not_in_dict">Нет в словаре</string>
     <string name="kit_own_translation">Свой перевод</string>
+    <string name="kit_added_from_chatgpt">Добавлено из ChatGPT</string>
+    <string name="kit_offered_by_chatgpt">Из ChatGPT · у вас было: %1$s</string>
+    <string name="kit_undo">Отменить</string>
     <string name="kit_own_edit">Изменить перевод</string>
     <string name="kit_own_done">Готово</string>
     <string name="kit_own_delete">Удалить</string>

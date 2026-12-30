@@ -9,6 +9,9 @@
     <string name="kit_select_phrase_hint">Long-press and drag to select a phrase</string>
     <string name="kit_not_in_dict">Not in the dictionary</string>
     <string name="kit_own_translation">Own translation</string>
+    <string name="kit_added_from_chatgpt">Added from ChatGPT</string>
+    <string name="kit_offered_by_chatgpt">From ChatGPT · yours was: %1$s</string>
+    <string name="kit_undo">Undo</string>
     <string name="kit_own_edit">Edit translation</string>
     <string name="kit_own_done">Done</string>
     <string name="kit_own_delete">Delete</string>
