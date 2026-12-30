@@ -10,6 +10,9 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Tells the reader that a translation has come from ChatGPT: above the one that was added, with Undo, or under the field where one is
  * offered in place of the reader's own. It remembers only the entry that was added. An edit makes another entry, so the mark goes by itself.
@@ -35,7 +38,9 @@ final class AnswerMark {
     boolean isAdded(WordDict.Entry entry) { return entry == added; }
 
     void offeredInPlaceOf(WordDict.Entry entry) {
-        former.setText(former.getContext().getString(R.string.kit_offered_by_chatgpt, entry.senses.get(0).translations));
+        List<String> all = new ArrayList<>();
+        for (WordDict.Sense sense : entry.senses) all.add(sense.translations);
+        former.setText(former.getContext().getString(R.string.kit_offered_by_chatgpt, String.join("; ", all)));
         former.setVisibility(View.VISIBLE);
     }
 

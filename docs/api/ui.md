@@ -107,8 +107,8 @@ boolean give(String translation) { return asked != null && asked.answer(translat
 `AiQuestion` has `word()`, `sentence()`, `isOpen()` and `answer(String translation)`. After `isOpen()` has become `false` no answer is
 taken any more, so an app has no reason to look for one. The translation becomes the reader's own translation:
 written to `own_translations.tsv`, first on the card and chosen, as if it had been typed. The card says "Added from ChatGPT" above it
-and has Undo there, which deletes the translation without a question. The mark and Undo go when the translation is changed, the word
-is sent to AnkiDroid or the card is closed; the translation stays. If the word has an own translation already,
+and has Undo there, which deletes the translation without a question. The mark and Undo go when the translation is changed or the
+card is closed; the translation stays. Once the word is sent to AnkiDroid, only Undo goes. If the word has an own translation already,
 nothing is replaced unasked: the field opens with the new text, the earlier one is shown under it, and the reader taps Done or Cancel. Leaving the card, the app or the
 field in another way keeps the earlier translation, unless the reader has changed the text.
 `answer` returns `false` and changes nothing when the translation is blank or is the own translation already, the card is closed, shows
