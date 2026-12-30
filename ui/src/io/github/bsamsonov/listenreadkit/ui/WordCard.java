@@ -228,6 +228,8 @@ public final class WordCard extends LinearLayout {
     private WordDict.Entry ownBeforeEdit;
     private boolean correctedBeforeEdit;
     private boolean editsRows;
+    /** The text in the field is offered in place of an own translation: until Done or a change by the reader it is not written. */
+    private boolean offered;
     private int scrollBeforeEdit;
     private TranslationSource.Result shownSupplement;
     /** The supplementary entry shown above the dictionary entries, null if there is none. */
@@ -355,7 +357,7 @@ public final class WordCard extends LinearLayout {
         LayoutParams left = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
         left.setMarginEnd(dp(12));
         editing.addView(editButton(R.string.kit_dict_cancel, false, this::cancelEdit), left);
-        editing.addView(editButton(R.string.kit_own_done, true, this::leaveField),
+        editing.addView(editButton(R.string.kit_own_done, true, this::done),
                 new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         editing.setVisibility(GONE);
         buttons.addView(editing, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Ui.BIG)));
@@ -392,7 +394,7 @@ public final class WordCard extends LinearLayout {
             requestLayout();
         });
         field.setOnEditorActionListener((v, action, event) -> {
-            leaveField();
+            done();
             return true;
         });
         field.addTextChangedListener(new TextWatcher() {
@@ -445,6 +447,7 @@ public final class WordCard extends LinearLayout {
     }
 
     private void ownChanged() {
+        offered = false;
         if (!typing()) return;
         clearOwn.setVisibility(own.length() == 0 ? GONE : VISIBLE);
         updateActions();
@@ -489,7 +492,7 @@ public final class WordCard extends LinearLayout {
 
     /** Keep the new entry visible even if the file cannot take it yet. */
     private void storeOwnTranslation() {
-        if (!typing()) return;
+        if (!typing() || offered) return;
         String text = edit.store(ownText());
         if (text == null) return;
         String word = edit.word(), target = lang;
@@ -554,6 +557,11 @@ public final class WordCard extends LinearLayout {
                 ownFailed(app, e);
             }
         });
+    }
+
+    private void done() {
+        offered = false;
+        leaveField();
     }
 
     private void leaveField() {
@@ -1342,15 +1350,17 @@ public final class WordCard extends LinearLayout {
 
     /** ChatGPT was asked about the tapped word, whatever is chosen on the card. */
     private boolean acceptAnswer(CardAnswers.Ticket ticket, String translation) {
-        if (!answers.current(ticket) || answers.waitingForDictionary() || editing()
-                || WordActions.ownTranslation(translation).isEmpty()) return false;
-        answers.cancelLookup();
+        String text = WordActions.ownTranslation(translation);
+        if (!answers.current(ticket) || answers.waitingForDictionary() || editing() || text.isEmpty()) return false;
         TranslationEdit asked = editOf(new CardChoice());
-        boolean replaces = CardTranslations.find(asked.word(), ownEntries) != null;
-        openOwnTranslation(replaces, asked);
-        own.setText(translation);
+        WordDict.Entry former = CardTranslations.find(asked.word(), ownEntries);
+        if (former != null && former.senses.size() == 1 && former.senses.get(0).translations.equals(text)) return false;
+        answers.cancelLookup();
+        openOwnTranslation(former != null, asked);
+        own.setText(text);
         own.setSelection(own.length());
-        if (!replaces) leaveField();
+        offered = former != null;
+        if (!offered) leaveField();
         return true;
     }
 

@@ -106,9 +106,11 @@ boolean give(String translation) { return asked != null && asked.answer(translat
 
 `AiQuestion` has `word()`, `sentence()` and `answer(String translation)`. The translation becomes the reader's own translation:
 written to `own_translations.tsv`, first on the card and chosen, as if it had been typed. If the word has an own translation already,
-nothing is replaced unasked: the field opens with the new text, and the reader taps Done or Cancel.
-`answer` returns `false` and changes nothing when the translation is blank, the card is closed, shows another word or another language,
-still waits for the dictionary, or its translation is being edited. The card itself never looks at the clipboard; an app that does
+nothing is replaced unasked: the field opens with the new text, and the reader taps Done or Cancel. Leaving the card, the app or the
+field in another way keeps the earlier translation, unless the reader has changed the text.
+`answer` returns `false` and changes nothing when the translation is blank or is the own translation already, the card is closed, shows
+another word or another language, still waits for the dictionary, or its translation is being edited. It may be called again with
+another text; giving the same text once is up to the app. The card itself never looks at the clipboard; an app that does
 should tell the reader so.
 
 ### What the reader sees

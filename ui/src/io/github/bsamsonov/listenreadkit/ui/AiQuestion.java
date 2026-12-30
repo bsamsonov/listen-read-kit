@@ -20,8 +20,9 @@ public final class AiQuestion {
 
     /**
      * Gives the card a translation as if the reader had typed it. If the word has an own translation already, the field is opened
-     * with the new text, and Done or Cancel decides. Returns false, and changes nothing, if the card is closed, shows another
-     * word or language, still waits for the dictionary, or its translation is being edited. Main thread only.
+     * with the new text, and the earlier one stays unless the reader taps Done or changes the text. Returns false, and changes
+     * nothing, if the text is blank or is the own translation already, the card is closed, shows another word or language, still
+     * waits for the dictionary, or its translation is being edited. May be called again with another text. Main thread only.
      */
     public boolean answer(String translation) { return card.test(translation); }
 }
