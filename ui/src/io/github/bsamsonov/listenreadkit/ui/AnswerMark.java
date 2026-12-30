@@ -63,7 +63,9 @@ final class AnswerMark {
         caption.setPaddingRelative(side, 0, side, 0);
         heading.addView(caption, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         undo.setMinimumWidth(Ui.dp(caption.getContext(), 88));
-        heading.addView(undo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        var place = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        place.setMarginEnd(side / 2);   // clear of the scroll bar
+        heading.addView(undo, place);
         return heading;
     }
 }
