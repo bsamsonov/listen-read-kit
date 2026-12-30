@@ -80,6 +80,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
@@ -185,6 +186,7 @@ public final class WordCard extends LinearLayout {
     private final Config config;
     private final TranslationSource translationSource;
     private final Runnable onClosed;
+    private Consumer<AiQuestion> onAiQuestion;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** For the bar at the bottom of the screen, shown together with the card; height is WRAP_CONTENT. */
     public final LinearLayout buttons;
@@ -412,10 +414,13 @@ public final class WordCard extends LinearLayout {
         pencil.setVisibility(visible ? VISIBLE : GONE);
     }
 
-    private void openOwnTranslation(boolean focus) {
+    private void openOwnTranslation(boolean focus) { openOwnTranslation(focus, editOf(choice)); }
+
+    private TranslationEdit editOf(CardChoice chosen) { return chosen.edit(words.word(), dictionaryEntries, ownEntries, parts); }
+
+    private void openOwnTranslation(boolean focus, TranslationEdit opened) {
         scrollBeforeEdit = scroll.getScrollY();
         editsRows = focus;
-        TranslationEdit opened = choice.edit(words.word(), dictionaryEntries, ownEntries, parts);
         edit = opened;
         storedEdit = new UnsavedTranslations.Edit();
         ownBeforeEdit = CardTranslations.find(opened.word(), ownEntries);
@@ -1333,6 +1338,23 @@ public final class WordCard extends LinearLayout {
                 .appendQueryParameter("text", text).appendQueryParameter("op", "translate").build();
     }
 
+    /** The listener gets each question that has been taken to ChatGPT, and may answer it later. */
+    public void setOnAiQuestion(Consumer<AiQuestion> listener) { onAiQuestion = listener; }
+
+    /** ChatGPT was asked about the tapped word, whatever is chosen on the card. */
+    private boolean acceptAnswer(CardAnswers.Ticket ticket, String translation) {
+        if (!answers.current(ticket) || answers.waitingForDictionary() || editing()
+                || WordActions.ownTranslation(translation).isEmpty()) return false;
+        answers.cancelLookup();
+        TranslationEdit asked = editOf(new CardChoice());
+        boolean replaces = CardTranslations.find(asked.word(), ownEntries) != null;
+        openOwnTranslation(replaces, asked);
+        own.setText(translation);
+        own.setSelection(own.length());
+        if (!replaces) leaveField();
+        return true;
+    }
+
     /** The tapped word or phrase and its sentence in ChatGPT. */
     private void askChatGpt() {
         if (words == null) return;
@@ -1345,8 +1367,12 @@ public final class WordCard extends LinearLayout {
                 activity.startActivity(new Intent(Intent.ACTION_VIEW, chatGptUri(prompt)));
             } catch (ActivityNotFoundException noBrowser) {
                 message(activity.getString(R.string.kit_no_chatgpt));
+                return;
             }
         }
+        if (onAiQuestion == null) return;
+        CardAnswers.Ticket ticket = answers.askTranslation(words);
+        onAiQuestion.accept(new AiQuestion(words.word(), sentence, translation -> acceptAnswer(ticket, translation)));
     }
 
     static Uri chatGptUri(String prompt) {

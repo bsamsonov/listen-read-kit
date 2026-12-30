@@ -41,6 +41,7 @@ colors it has; create a new card to show the new theme.
 | `close()` | Hides the card and runs `onClosed`. Does nothing if the card is not open. `open` over an open card does not run `onClosed` |
 | `isOpen()` | Whether the card is visible |
 | `onBack()` | Leaves the translation field and returns `true` if there is something to return to. An empty field nobody has tapped returns `false` |
+| `setOnAiQuestion(Consumer<AiQuestion>)` | Optional. The listener gets each question the reader has taken to ChatGPT. See [An answer from ChatGPT](#an-answer-from-chatgpt) |
 | `setLowRoom(boolean)` | Tells the card that little height is left. `true` means: give the card the room of everything above it. See [The keyboard](#the-keyboard) |
 | `onStart()` | Checks for AnkiDroid again and calls `onStart()` of the source |
 | `onStop()` | Stores the typed translation and calls `onStop()` of the source. The field stays open and lookups go on |
@@ -89,6 +90,26 @@ Call `WordCard.onBack()` before closing the card on Back. When it returns `true`
     else super.onBackPressed();
 }
 ```
+
+### An answer from ChatGPT
+
+The card opens ChatGPT and gets nothing back. An app that knows the answer, for example because the reader has copied it, can hand it over:
+
+```java
+private AiQuestion asked;
+
+void follow(WordCard card) { card.setOnAiQuestion(question -> asked = question); }
+
+/** Later, on the main thread. */
+boolean give(String translation) { return asked != null && asked.answer(translation); }
+```
+
+`AiQuestion` has `word()`, `sentence()` and `answer(String translation)`. The translation becomes the reader's own translation:
+written to `own_translations.tsv`, first on the card and chosen, as if it had been typed. If the word has an own translation already,
+nothing is replaced unasked: the field opens with the new text, and the reader taps Done or Cancel.
+`answer` returns `false` and changes nothing when the translation is blank, the card is closed, shows another word or another language,
+still waits for the dictionary, or its translation is being edited. The card itself never looks at the clipboard; an app that does
+should tell the reader so.
 
 ### What the reader sees
 

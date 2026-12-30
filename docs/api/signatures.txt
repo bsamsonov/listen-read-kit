@@ -162,6 +162,11 @@ public static final class io.github.bsamsonov.listenreadkit.text.TocTree.Node
     public final boolean hasChildren
     public final io.github.bsamsonov.listenreadkit.text.TocTree.Node parent
 
+public final class io.github.bsamsonov.listenreadkit.ui.AiQuestion
+    public boolean answer(String)
+    public String sentence()
+    public String word()
+
 public final class io.github.bsamsonov.listenreadkit.ui.BookListView extends android.widget.LinearLayout
     public BookListView(android.content.Context, int, Runnable)
     public void addAboveList(android.view.View, android.widget.LinearLayout.LayoutParams)
@@ -286,6 +291,7 @@ public final class io.github.bsamsonov.listenreadkit.ui.WordCard extends android
     public static java.io.File ownFile(android.content.Context)
     public static void prepare(android.content.Context)
     public boolean setLowRoom(boolean)
+    public void setOnAiQuestion(java.util.function.Consumer<io.github.bsamsonov.listenreadkit.ui.AiQuestion>)
 
 public static final class io.github.bsamsonov.listenreadkit.ui.WordCard.Config
     public static io.github.bsamsonov.listenreadkit.ui.WordCard.Config.Builder builder()

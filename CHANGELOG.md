@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
+## 0.16.0 (unreleased)
+
+- `WordCard.setOnAiQuestion` tells the app that the reader has taken a word to ChatGPT, and `AiQuestion.answer` puts a translation on
+  the card as the reader's own, while the card still shows that word. An own translation made earlier is not replaced without a question.
+
+### What an app has to do
+
+- Nothing: without the call the card works as before. The card does not look at the clipboard.
+
 ## 0.15.1 (2026-12-29)
 
 - Inside the word card only: the senses chosen, the word on its way to AnkiDroid and the late answers are followed by classes of their
