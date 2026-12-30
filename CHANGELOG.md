@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the API.
 
-## 0.17.0 (unreleased)
+## 0.17.0 (2026-12-30)
 
 - A translation given with `AiQuestion.answer` is marked on the card, "Added from ChatGPT", and Undo beside it removes it with one tap.
   If the word has an own translation already, the line under the field tells what it was.
