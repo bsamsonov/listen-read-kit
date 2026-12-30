@@ -96,7 +96,6 @@ public final class WordCard extends LinearLayout {
     private static final String TAG = "ListenReadKit";
     private static final String PREF_OWN_COPIES = "own_translation_copies";
     private static final String TRANSLATOR = "com.google.android.apps.translate";
-    private static final String CHATGPT = "com.openai.chatgpt";
 
     /** What one app differs in; {@link #builder()} requires every value except ownExportName, modelNames and saveIsMain. */
     public static final class Config {
@@ -1358,26 +1357,13 @@ public final class WordCard extends LinearLayout {
     /** The tapped word or phrase and its sentence in ChatGPT. */
     private void askChatGpt() {
         if (words == null) return;
-        String prompt = activity.getString(R.string.kit_chatgpt_prompt, words.word(), sentence, TargetLang.english(lang));
-        try {
-            activity.startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(CHATGPT)
-                    .putExtra(Intent.EXTRA_TEXT, prompt));
-        } catch (ActivityNotFoundException e) {
-            try {
-                activity.startActivity(new Intent(Intent.ACTION_VIEW, chatGptUri(prompt)));
-            } catch (ActivityNotFoundException noBrowser) {
-                message(activity.getString(R.string.kit_no_chatgpt));
-                return;
-            }
+        if (!ChatGpt.ask(activity, words.word(), sentence, lang)) {
+            message(activity.getString(R.string.kit_no_chatgpt));
+            return;
         }
         if (onAiQuestion == null) return;
         CardAnswers.Ticket ticket = answers.askTranslation(words);
         onAiQuestion.accept(new AiQuestion(words.word(), sentence, translation -> acceptAnswer(ticket, translation)));
-    }
-
-    static Uri chatGptUri(String prompt) {
-        return Uri.parse("https://chatgpt.com/").buildUpon()
-                .appendQueryParameter("q", prompt).build();
     }
 
     // ---------------------------------------------------------------- dictionary
